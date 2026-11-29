@@ -61,6 +61,15 @@ class _SlowFirstBloc extends _TestBloc {
   }
 }
 
+/// Keys items by value, so pages that overlap are de-duplicated.
+class _KeyedBloc extends _TestBloc {
+  _KeyedBloc(super.responses);
+
+  @override
+  Object Function(int item)? get itemKey =>
+      (item) => item;
+}
+
 void main() {
   group('init', () {
     blocTest<_TestBloc, AppBlocState<GenericListReady<int, _Filter>>>(
@@ -550,6 +559,119 @@ void main() {
       },
       verify: (bloc) => expect(bloc.state.ready.isLoadingMore, isFalse),
     );
+  });
+
+  group('itemKey', () {
+    test('drops items already loaded when a later page overlaps', () async {
+      final bloc = _KeyedBloc([
+        const Ok(PagedData(data: [1, 2], totalCount: 6)),
+        const Ok(PagedData(data: [2, 3], totalCount: 6)),
+      ]);
+      addTearDown(bloc.close);
+
+      bloc.add(const GenericListInit());
+      await bloc.stream.firstWhere((s) => s.ready.items != null);
+      bloc.add(const GenericListLoadMore());
+      final next = await bloc.stream.firstWhere(
+        (s) => s.ready.items?.length == 3,
+      );
+
+      expect(next.ready.items, [1, 2, 3]);
+    });
+
+    test('pages past the rows it dropped, not just the rows it kept', () async {
+      final bloc = _KeyedBloc([
+        const Ok(PagedData(data: [1, 2], totalCount: 6)),
+        const Ok(PagedData(data: [2, 3], totalCount: 6)),
+        const Ok(PagedData(data: [4, 5], totalCount: 6)),
+      ]);
+      addTearDown(bloc.close);
+
+      bloc.add(const GenericListInit());
+      await bloc.stream.firstWhere((s) => s.ready.items != null);
+      bloc.add(const GenericListLoadMore());
+      await bloc.stream.firstWhere((s) => s.ready.items?.length == 3);
+      bloc.add(const GenericListLoadMore());
+      await bloc.stream.firstWhere((s) => s.ready.items?.length == 5);
+
+      // 3 kept + 1 dropped = 4 rows the server has already handed out.
+      expect(bloc.requested.last.skip, 4);
+    });
+
+    test('a page that is all duplicates still advances the offset', () async {
+      final bloc = _KeyedBloc([
+        const Ok(PagedData(data: [1, 2], totalCount: 6)),
+        const Ok(PagedData(data: [1, 2], totalCount: 6)),
+        const Ok(PagedData(data: [3, 4], totalCount: 6)),
+      ]);
+      addTearDown(bloc.close);
+
+      bloc.add(const GenericListInit());
+      await bloc.stream.firstWhere((s) => s.ready.items != null);
+      bloc.add(const GenericListLoadMore());
+      await bloc.stream.firstWhere((s) => !s.ready.isLoadingMore);
+      expect(bloc.state.ready.hasMore, isTrue);
+      bloc.add(const GenericListLoadMore());
+      await bloc.stream.firstWhere((s) => s.ready.items?.length == 4);
+
+      expect(bloc.requested.last.skip, 4);
+    });
+
+    test('keeps every item when no key is supplied', () async {
+      final bloc = _TestBloc([
+        const Ok(PagedData(data: [1, 2], totalCount: 4)),
+        const Ok(PagedData(data: [2, 3], totalCount: 4)),
+      ]);
+      addTearDown(bloc.close);
+
+      bloc.add(const GenericListInit());
+      await bloc.stream.firstWhere((s) => s.ready.items != null);
+      bloc.add(const GenericListLoadMore());
+      final next = await bloc.stream.firstWhere(
+        (s) => s.ready.items?.length == 4,
+      );
+
+      expect(next.ready.items, [1, 2, 2, 3]);
+    });
+
+    test('forgets keys when items are rewritten', () async {
+      final bloc = _KeyedBloc([
+        const Ok(PagedData(data: [1, 2], totalCount: 6)),
+        const Ok(PagedData(data: [2, 3], totalCount: 6)),
+      ]);
+      addTearDown(bloc.close);
+
+      bloc.add(const GenericListInit());
+      await bloc.stream.firstWhere((s) => s.ready.items != null);
+      bloc.add(GenericListItemsUpdated<int, _Filter>((items) => [2]));
+      await bloc.stream.firstWhere((s) => s.ready.items?.length == 1);
+      bloc.add(const GenericListLoadMore());
+      final next = await bloc.stream.firstWhere(
+        (s) => s.ready.items?.length == 2,
+      );
+
+      // 1 was removed locally, so the server's 1... is gone; 2 is a dupe.
+      expect(next.ready.items, [2, 3]);
+    });
+  });
+
+  group('load-more with an empty page', () {
+    test('keeps the very same list instance', () async {
+      final bloc = _TestBloc([
+        const Ok(PagedData(data: [1, 2])),
+        const Ok(PagedData(data: [])),
+      ]);
+      addTearDown(bloc.close);
+
+      bloc.add(const GenericListInit());
+      final first = await bloc.stream.firstWhere((s) => s.ready.items != null);
+      bloc.add(const GenericListLoadMore());
+      final last = await bloc.stream.firstWhere(
+        (s) => !s.ready.isLoadingMore && !s.ready.hasMore,
+      );
+
+      expect(identical(last.ready.items, first.ready.items), isTrue);
+    });
   });
 }
 

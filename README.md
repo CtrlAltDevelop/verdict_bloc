@@ -2,8 +2,13 @@
 
 [![pub package](https://img.shields.io/pub/v/verdict_bloc.svg)](https://pub.dev/packages/verdict_bloc)
 [![pub points](https://img.shields.io/pub/points/verdict_bloc)](https://pub.dev/packages/verdict_bloc/score)
+[![live demo](https://img.shields.io/badge/live-demo-brightgreen)](https://ctrlaltdevelop.github.io/verdict_bloc/)
 [![CI](https://github.com/CtrlAltDevelop/verdict_bloc/actions/workflows/ci.yml/badge.svg)](https://github.com/CtrlAltDevelop/verdict_bloc/actions/workflows/ci.yml)
-[![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/CtrlAltDevelop/verdict_bloc/blob/main/LICENSE)
+[![license: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](https://github.com/CtrlAltDevelop/verdict_bloc/blob/main/LICENSE)
+[![Dart](https://img.shields.io/badge/Dart-%5E3.12-0175C2?logo=dart&logoColor=white)](https://dart.dev)
+[![Flutter](https://img.shields.io/badge/Flutter-%E2%89%A53.44-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
+[![flutter_bloc](https://img.shields.io/badge/flutter__bloc-9.x-1389FD)](https://pub.dev/packages/flutter_bloc)
+[![last commit](https://img.shields.io/github/last-commit/CtrlAltDevelop/verdict_bloc)](https://github.com/CtrlAltDevelop/verdict_bloc/commits)
 
 BLoC state where **transient states carry the last known good data**.
 Reporting an error or a success never blanks the screen behind it.
@@ -61,7 +66,7 @@ void _onRefresh(Refresh event, Emitter<ProfileState> emit) async {
 
 ```yaml
 dependencies:
-  verdict_bloc: ">=2.0.1 <3.0.0"
+  verdict_bloc: ">=2.3.0 <3.0.0"
 ```
 
 Requires Dart 3.12.0 / Flutter 3.44.0 or newer, and works with `flutter_bloc`
@@ -232,6 +237,17 @@ Out-of-order responses are discarded: each fetch takes a sequence number, and
 a response overtaken by a refresh or a filter change is dropped rather than
 applied over newer data.
 
+Offset paging drifts when the data moves between requests — an item inserted
+while the user scrolls pushes the next page's first row onto the previous
+page's last. Override `itemKey` and an appended page drops anything already
+loaded, while the next offset still counts the dropped rows so paging keeps
+moving forward:
+
+```dart
+@override
+Object Function(Item item)? get itemKey => (item) => item.id;
+```
+
 If a filter sheet already fetched its own preview results, hand them over
 instead of refetching:
 
@@ -246,10 +262,13 @@ bloc.add(GenericListFilterApplied(
 
 ## Example
 
+**[Live demo](https://ctrlaltdevelop.github.io/verdict_bloc/)** — the example
+app, running in your browser.
+
 [`example/`](example) is a runnable app: a paginated list with pull-to-refresh,
 infinite scroll, a filter, snackbar reporting, and an API that fails every
 third request so you can watch the error path keep the list on screen.
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+AGPL-3.0-only — see [LICENSE](LICENSE).

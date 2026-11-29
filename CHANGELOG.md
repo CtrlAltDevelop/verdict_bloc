@@ -1,3 +1,17 @@
+## 2.3.0
+
+- **New: `GenericListBloc.itemKey`.** Override it to give items an identity and
+  an appended page drops anything already loaded — offset paging repeats rows
+  when the server's data shifts between requests. The next offset still counts
+  the dropped rows, so a page of nothing but repeats cannot stall paging.
+- **Faster appends.** Keys are kept as a set extended one page at a time, so
+  de-duplicating costs the page, not the list. A page with nothing new now
+  reuses the loaded list instead of copying it.
+- **`verdict` is floored at 2.3.1**, up from 2.2.0 — additive releases only.
+- The AGPL-3.0 license replaces MIT.
+- The example is published to GitHub Pages:
+  https://ctrlaltdevelop.github.io/verdict_bloc/
+
 ## 2.2.0
 
 - **New: `GenericListItemsUpdated`** rewrites the loaded items in place —

@@ -44,6 +44,10 @@ part 'generic_list_state.dart';
 /// Out-of-order responses are discarded: every fetch takes a sequence number
 /// and a result whose number is stale — because a refresh or a filter change
 /// overtook it — is dropped rather than applied over newer data.
+///
+/// Offset paging drifts when the server's data moves between requests: an item
+/// inserted while the user scrolls pushes the next page's first row onto the
+/// previous page's last. Override [itemKey] to drop such repeats.
 abstract class GenericListBloc<T, F>
     extends Bloc<GenericListEvent<T, F>, AppBlocState<GenericListReady<T, F>>> {
   /// Creates the bloc in an empty ready state.
@@ -66,6 +70,21 @@ abstract class GenericListBloc<T, F>
   int? _totalCount;
   int _requestId = 0;
 
+  /// Keys of [_items], built on the first append and then extended a page at a
+  /// time, so de-duplicating costs the size of a page rather than the list.
+  Set<Object>? _keys;
+
+  /// Rows the server returned that [itemKey] dropped as repeats. The next
+  /// page's offset has to step over them, since the server counted them.
+  int _droppedDuplicates = 0;
+
+  /// A stable identity for [item], or `null` (the default) to keep every row.
+  ///
+  /// When set, an appended page drops any item whose key is already loaded.
+  /// The offset of the following request still counts the dropped rows, so
+  /// paging keeps moving forward instead of re-fetching the same page.
+  Object Function(T item)? get itemKey => null;
+
   /// Fetches one page for [filter], with paging already applied.
   Future<Result<PagedData<T>>> fetchPage(F filter);
 
@@ -83,7 +102,12 @@ abstract class GenericListBloc<T, F>
     bool isLoading = false,
     Object? totalCount = _absent,
   }) {
-    if (!identical(items, _absent)) _items = items as List<T>?;
+    if (!identical(items, _absent)) {
+      _items = items as List<T>?;
+      // A replaced list has unknown keys and no dropped rows to step over.
+      _keys = null;
+      _droppedDuplicates = 0;
+    }
     if (hasMore != null) _hasMore = hasMore;
     if (activeFilter != null) _activeFilter = activeFilter;
     if (!identical(totalCount, _absent)) _totalCount = totalCount as int?;
@@ -196,7 +220,7 @@ abstract class GenericListBloc<T, F>
     final result = await fetchPage(
       withPaging(
         _activeFilter ?? defaultFilter,
-        skip: loaded.length,
+        skip: loaded.length + _droppedDuplicates,
         take: pageSize,
       ),
     );
@@ -206,20 +230,29 @@ abstract class GenericListBloc<T, F>
     switch (result) {
       case Ok(:final value):
         final page = value.data ?? const [];
+        final dropped = _droppedDuplicates;
+        final (fresh, keys) = _withoutRepeats(loaded, page);
         // Keep the total the first page reported when a later page omits it —
         // plenty of APIs send the count only on the first response.
         final total = value.totalCount ?? _totalCount;
+        final rowsFetched = loaded.length + dropped + page.length;
         emit(
           _buildReady(
-            items: [...loaded, ...page],
+            // Nothing new to add: keep the list itself, which skips an O(n)
+            // copy and lets state equality short-circuit on identity.
+            items: fresh.isEmpty ? loaded : [...loaded, ...fresh],
             hasMore: _hasMoreAfter(
-              loadedCount: loaded.length + page.length,
+              loadedCount: rowsFetched,
               pageLength: page.length,
               totalCount: total,
             ),
             totalCount: total,
           ),
         );
+        // _buildReady forgets the keys along with the list it replaced; this
+        // list is the old one plus [fresh], so the extended set still holds.
+        _keys = keys;
+        _droppedDuplicates = dropped + (page.length - fresh.length);
       case Err(:final failure):
         _emitFailure(emit, failure, _buildReady());
     }
@@ -232,6 +265,20 @@ abstract class GenericListBloc<T, F>
     final loaded = _items;
     if (loaded == null) return;
     emit(_buildReady(items: event.updater(loaded)));
+  }
+
+  /// [page] without the items whose [itemKey] is already in [loaded], plus the
+  /// key set covering [loaded] and the items kept.
+  (List<T>, Set<Object>?) _withoutRepeats(List<T> loaded, List<T> page) {
+    final keyOf = itemKey;
+    if (keyOf == null) return (page, null);
+
+    final keys = _keys ?? {for (final item in loaded) keyOf(item)};
+    final fresh = <T>[];
+    for (final item in page) {
+      if (keys.add(keyOf(item))) fresh.add(item);
+    }
+    return (fresh, keys);
   }
 
   Future<void> _fetch(
