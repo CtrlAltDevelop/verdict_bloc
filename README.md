@@ -4,7 +4,7 @@
 [![pub points](https://img.shields.io/pub/points/verdict_bloc)](https://pub.dev/packages/verdict_bloc/score)
 [![live demo](https://img.shields.io/badge/live-demo-brightgreen)](https://ctrlaltdevelop.github.io/verdict_bloc/)
 [![CI](https://github.com/CtrlAltDevelop/verdict_bloc/actions/workflows/ci.yml/badge.svg)](https://github.com/CtrlAltDevelop/verdict_bloc/actions/workflows/ci.yml)
-[![license: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](https://github.com/CtrlAltDevelop/verdict_bloc/blob/main/LICENSE)
+[![license: BSD-3-Clause](https://img.shields.io/badge/license-BSD--3--Clause-blue.svg)](https://github.com/CtrlAltDevelop/verdict_bloc/blob/main/LICENSE)
 [![Dart](https://img.shields.io/badge/Dart-%5E3.12-0175C2?logo=dart&logoColor=white)](https://dart.dev)
 [![Flutter](https://img.shields.io/badge/Flutter-%E2%89%A53.44-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
 [![flutter_bloc](https://img.shields.io/badge/flutter__bloc-9.x-1389FD)](https://pub.dev/packages/flutter_bloc)
@@ -271,4 +271,4 @@ third request so you can watch the error path keep the list on screen.
 
 ## License
 
-AGPL-3.0-only — see [LICENSE](LICENSE).
+BSD-3-Clause — see [LICENSE](LICENSE).
