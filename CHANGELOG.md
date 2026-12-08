@@ -1,3 +1,7 @@
+## 2.3.1
+
+- Licensed under BSD-3-Clause. Requires a newer Dart SDK and Flutter; dependencies upgraded. No change to the public API.
+
 ## 2.3.0
 
 - **New: `GenericListBloc.itemKey`.** Override it to give items an identity and

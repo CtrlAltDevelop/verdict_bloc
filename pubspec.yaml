@@ -1,6 +1,6 @@
 name: verdict_bloc
 description: BLoC states that keep the last known good data through error and loading, plus a paginated list bloc, built on verdict's Result and Failure.
-version: 2.3.0
+version: 2.3.1
 homepage: https://github.com/CtrlAltDevelop
 repository: https://github.com/CtrlAltDevelop/verdict_bloc
 issue_tracker: https://github.com/CtrlAltDevelop/verdict_bloc/issues
@@ -16,8 +16,8 @@ topics:
 # gated on. The code needs only Dart 3.0: sealed classes, class modifiers and
 # pattern matching, and nothing newer.
 environment:
-  sdk: ^3.12.0
-  flutter: ">=3.44.0"
+  sdk: ^3.14.0
+  flutter: ">=3.50.0"
 
 dependencies:
   flutter:
