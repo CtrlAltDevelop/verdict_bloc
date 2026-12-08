@@ -4,8 +4,9 @@
 name: Pages
 
 on:
-  pull_request:
+  push:
     branches: [main]
+  workflow_dispatch:
 
 concurrency:
   group: pages
