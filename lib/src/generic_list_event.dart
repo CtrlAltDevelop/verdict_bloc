@@ -190,3 +190,13 @@ final class GenericListSelectionCleared<T, F> extends GenericListEvent<T, F> {
   /// Creates a clear-selection event.
   const GenericListSelectionCleared();
 }
+
+/// Prepends the page before the first loaded item.
+///
+/// For a list that starts mid-way ([GenericListBloc.initialSkip]) — a deep
+/// link, a restored scroll position. Ignored when nothing precedes the loaded
+/// items, when a fetch is in flight, or before anything has loaded.
+final class GenericListLoadPrevious<T, F> extends GenericListEvent<T, F> {
+  /// Creates a load-previous event.
+  const GenericListLoadPrevious();
+}

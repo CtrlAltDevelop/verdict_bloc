@@ -25,6 +25,8 @@ final class GenericListReady<T, F>
     this.viewWhere,
     this.viewSortBy,
     this.selectedItems = const [],
+    this.hasPrevious = false,
+    this.isLoadingPrevious = false,
   });
 
   /// The items loaded so far, across every page fetched.
@@ -73,6 +75,13 @@ final class GenericListReady<T, F>
   /// Local ordering set by [GenericListViewChanged], or `null`.
   final int Function(T a, T b)? viewSortBy;
 
+  /// Whether an earlier page exists before [items]. Only a bloc that starts
+  /// past the beginning ([GenericListBloc.initialSkip]) has one.
+  final bool hasPrevious;
+
+  /// Whether the previous page is being prepended right now.
+  final bool isLoadingPrevious;
+
   /// Items picked with [GenericListSelectionToggled] or
   /// [GenericListSelectAll], in the order they were picked.
   final List<T> selectedItems;
@@ -106,5 +115,7 @@ final class GenericListReady<T, F>
     viewWhere,
     viewSortBy,
     selectedItems,
+    hasPrevious,
+    isLoadingPrevious,
   ];
 }

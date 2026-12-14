@@ -67,6 +67,7 @@ abstract class GenericListBloc<T, F>
     on<GenericListSelectionToggled<T, F>>(_onSelectionToggled);
     on<GenericListSelectAll<T, F>>(_onSelectAll);
     on<GenericListSelectionCleared<T, F>>(_onSelectionCleared);
+    on<GenericListLoadPrevious<T, F>>(_onLoadPrevious);
   }
 
   /// How long a search waits for further keystrokes before fetching.
@@ -105,6 +106,11 @@ abstract class GenericListBloc<T, F>
   Duration retryDelay(int attempt) =>
       Duration(milliseconds: 500 * (1 << attempt));
 
+  /// The offset the first load starts at. Override to open a list mid-way and
+  /// let [GenericListLoadPrevious] fill in what precedes it. A refresh or a
+  /// filter change always restarts from offset 0.
+  int get initialSkip => 0;
+
   Timer? _searchTimer;
   String _query = '';
   bool _refreshing = false;
@@ -125,6 +131,10 @@ abstract class GenericListBloc<T, F>
   List<T>? _items;
   bool _hasMore = false;
   bool _isLoadingMore = false;
+  bool _isLoadingPrevious = false;
+
+  /// Offset of the first loaded item.
+  int _startSkip = 0;
   F? _activeFilter;
   int? _totalCount;
   int _requestId = 0;
@@ -183,6 +193,8 @@ abstract class GenericListBloc<T, F>
       viewWhere: _viewWhere,
       viewSortBy: _viewSortBy,
       selectedItems: _selected.values.toList(growable: false),
+      hasPrevious: _items != null && _startSkip > 0,
+      isLoadingPrevious: _isLoadingPrevious,
     );
   }
 
@@ -230,7 +242,7 @@ abstract class GenericListBloc<T, F>
     if (_initialized) return;
     _initialized = true;
     emit(_buildReady(items: null, isLoading: true));
-    await _fetch(emit, defaultFilter, skip: 0);
+    await _fetch(emit, defaultFilter, skip: initialSkip);
   }
 
   Future<void> _onRefreshed(
@@ -241,6 +253,7 @@ abstract class GenericListBloc<T, F>
     if (_refreshing) return;
     final filter = _activeFilter ?? defaultFilter;
     _isLoadingMore = false;
+    _isLoadingPrevious = false;
     _refreshing = true;
     emit(_buildReady(isLoading: true));
     await _fetch(emit, filter, skip: 0, activeFilter: filter);
@@ -255,7 +268,9 @@ abstract class GenericListBloc<T, F>
       // Adopt the caller's results, and bump the sequence so any fetch still
       // in flight cannot land on top of them.
       _requestId++;
+      _startSkip = 0;
       _isLoadingMore = false;
+      _isLoadingPrevious = false;
       _refreshing = false;
       emit(
         _buildReady(
@@ -269,6 +284,7 @@ abstract class GenericListBloc<T, F>
     }
 
     _isLoadingMore = false;
+    _isLoadingPrevious = false;
     _refreshing = false;
     final ttl = cacheTtl;
     final cached = ttl == null ? null : _cache[event.filter];
@@ -299,7 +315,13 @@ abstract class GenericListBloc<T, F>
     Emitter<AppBlocState<GenericListReady<T, F>>> emit,
   ) async {
     final loaded = _items;
-    if (loaded == null || !_hasMore || _isLoadingMore || _refreshing) return;
+    if (loaded == null ||
+        !_hasMore ||
+        _isLoadingMore ||
+        _isLoadingPrevious ||
+        _refreshing) {
+      return;
+    }
 
     _isLoadingMore = true;
     // Emit before awaiting so the footer spinner is visible for the whole
@@ -309,7 +331,7 @@ abstract class GenericListBloc<T, F>
     final result = await _fetchWithRetry(
       withPaging(
         _activeFilter ?? defaultFilter,
-        skip: loaded.length + _droppedDuplicates,
+        skip: _startSkip + loaded.length + _droppedDuplicates,
         take: pageSize,
       ),
       requestId,
@@ -325,7 +347,7 @@ abstract class GenericListBloc<T, F>
         // Keep the total the first page reported when a later page omits it —
         // plenty of APIs send the count only on the first response.
         final total = value.totalCount ?? _totalCount;
-        final rowsFetched = loaded.length + dropped + page.length;
+        final rowsFetched = _startSkip + loaded.length + dropped + page.length;
         emit(
           _buildReady(
             // Nothing new to add: keep the list itself, which skips an O(n)
@@ -343,6 +365,50 @@ abstract class GenericListBloc<T, F>
         // list is the old one plus [fresh], so the extended set still holds.
         _keys = keys;
         _droppedDuplicates = dropped + (page.length - fresh.length);
+      case Err(:final failure):
+        _emitFailure(emit, failure, _buildReady());
+    }
+  }
+
+  Future<void> _onLoadPrevious(
+    GenericListLoadPrevious<T, F> event,
+    Emitter<AppBlocState<GenericListReady<T, F>>> emit,
+  ) async {
+    final loaded = _items;
+    if (loaded == null ||
+        _startSkip == 0 ||
+        _isLoadingMore ||
+        _isLoadingPrevious ||
+        _refreshing) {
+      return;
+    }
+
+    _isLoadingPrevious = true;
+    emit(_buildReady());
+    final requestId = ++_requestId;
+    final skip = _startSkip > pageSize ? _startSkip - pageSize : 0;
+    final result = await _fetchWithRetry(
+      withPaging(
+        _activeFilter ?? defaultFilter,
+        skip: skip,
+        take: _startSkip - skip,
+      ),
+      requestId,
+    );
+    if (isClosed || requestId != _requestId) return;
+    _isLoadingPrevious = false;
+
+    switch (result) {
+      case Ok(:final value):
+        final (fresh, keys) = _withoutRepeats(loaded, value.data ?? const []);
+        _startSkip = skip;
+        emit(
+          _buildReady(
+            items: fresh.isEmpty ? loaded : [...fresh, ...loaded],
+            totalCount: value.totalCount ?? _totalCount,
+          ),
+        );
+        _keys = keys;
       case Err(:final failure):
         _emitFailure(emit, failure, _buildReady());
     }
@@ -454,6 +520,7 @@ abstract class GenericListBloc<T, F>
     // Bumping the sequence makes any fetch in flight land as stale.
     _requestId++;
     _isLoadingMore = false;
+    _isLoadingPrevious = false;
     _refreshing = false;
     emit(_buildReady(initialLoadFailed: false));
   }
@@ -502,17 +569,13 @@ abstract class GenericListBloc<T, F>
       case Ok(:final value):
         final page = value.data ?? const [];
         final hasMore = _hasMoreAfter(
-          loadedCount: page.length,
+          loadedCount: skip + page.length,
           pageLength: page.length,
           totalCount: value.totalCount,
         );
+        _startSkip = skip;
         if (cacheTtl != null) {
-          _cache[filter] = _CacheEntry(
-            page,
-            hasMore,
-            value.totalCount,
-            now(),
-          );
+          _cache[filter] = _CacheEntry(page, hasMore, value.totalCount, now());
         }
         emit(
           _buildReady(
