@@ -82,6 +82,20 @@ abstract class GenericListBloc<T, F>
   /// [GenericListSearched] event needs no override.
   F withQuery(F filter, String query) => filter;
 
+  /// How long a filter's first page stays fresh, or `null` (the default) for
+  /// no cache.
+  ///
+  /// With a ttl, [GenericListFilterApplied] for a filter seen before shows the
+  /// cached first page at once. A fresh entry is used as is; a stale one is
+  /// shown while a refetch runs ([GenericListReady.isRefreshing]).
+  Duration? get cacheTtl => null;
+
+  /// The clock behind [cacheTtl]. Override in tests.
+  DateTime now() => DateTime.now();
+
+  // shortcut: unbounded, one entry per filter, evict when filters are many.
+  final Map<F, _CacheEntry<T>> _cache = {};
+
   Timer? _searchTimer;
   String _query = '';
   bool _refreshing = false;
@@ -247,6 +261,26 @@ abstract class GenericListBloc<T, F>
 
     _isLoadingMore = false;
     _refreshing = false;
+    final ttl = cacheTtl;
+    final cached = ttl == null ? null : _cache[event.filter];
+    if (cached != null) {
+      _requestId++;
+      final stale = now().difference(cached.storedAt) >= ttl!;
+      _refreshing = stale;
+      emit(
+        _buildReady(
+          items: cached.items,
+          hasMore: cached.hasMore,
+          activeFilter: event.filter,
+          totalCount: cached.totalCount,
+          isLoading: stale,
+        ),
+      );
+      if (stale) {
+        await _fetch(emit, event.filter, skip: 0, activeFilter: event.filter);
+      }
+      return;
+    }
     emit(_buildReady(items: null, isLoading: true));
     await _fetch(emit, event.filter, skip: 0, activeFilter: event.filter);
   }
@@ -444,14 +478,23 @@ abstract class GenericListBloc<T, F>
     switch (result) {
       case Ok(:final value):
         final page = value.data ?? const [];
+        final hasMore = _hasMoreAfter(
+          loadedCount: page.length,
+          pageLength: page.length,
+          totalCount: value.totalCount,
+        );
+        if (cacheTtl != null) {
+          _cache[filter] = _CacheEntry(
+            page,
+            hasMore,
+            value.totalCount,
+            now(),
+          );
+        }
         emit(
           _buildReady(
             items: page,
-            hasMore: _hasMoreAfter(
-              loadedCount: page.length,
-              pageLength: page.length,
-              totalCount: value.totalCount,
-            ),
+            hasMore: hasMore,
             activeFilter: activeFilter,
             totalCount: value.totalCount,
           ),
@@ -466,4 +509,14 @@ abstract class GenericListBloc<T, F>
         );
     }
   }
+}
+
+/// A cached first page.
+class _CacheEntry<T> {
+  const _CacheEntry(this.items, this.hasMore, this.totalCount, this.storedAt);
+
+  final List<T> items;
+  final bool hasMore;
+  final int? totalCount;
+  final DateTime storedAt;
 }
