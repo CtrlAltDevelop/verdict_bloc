@@ -85,3 +85,60 @@ final class GenericListItemsUpdated<T, F> extends GenericListEvent<T, F> {
   @override
   List<Object?> get props => [updater];
 }
+
+/// Searches for [query], after waiting [GenericListBloc.searchDebounce] for
+/// further keystrokes. Only the last query in a burst is fetched.
+///
+/// The bloc must override [GenericListBloc.withQuery] to put the query into
+/// its filter. A query equal to the current one is ignored.
+final class GenericListSearched<T, F> extends GenericListEvent<T, F> {
+  /// Creates a search event.
+  const GenericListSearched(this.query);
+
+  /// The text to search for.
+  final String query;
+
+  @override
+  List<Object?> get props => [query];
+}
+
+/// Reports how many items remain below the viewport, for infinite scroll.
+///
+/// Loads the next page once [remaining] is within
+/// [GenericListBloc.prefetchThreshold], so it arrives before the user hits
+/// the end. Dispatch it freely from a scroll listener or `itemBuilder`.
+final class GenericListNearEnd<T, F> extends GenericListEvent<T, F> {
+  /// Creates a near-end event.
+  const GenericListNearEnd({required this.remaining});
+
+  /// Items still below the last visible one.
+  final int remaining;
+
+  @override
+  List<Object?> get props => [remaining];
+}
+
+/// Applies [apply] to the items at once, then runs [commit] on the server.
+///
+/// If [commit] returns an error, the previous items are restored (unless
+/// something else rewrote the list meanwhile) and the failure is reported.
+final class GenericListOptimisticUpdate<T, F> extends GenericListEvent<T, F> {
+  /// Creates an optimistic update.
+  const GenericListOptimisticUpdate(this.apply, this.commit);
+
+  /// Returns the new items from the currently loaded ones.
+  final List<T> Function(List<T> items) apply;
+
+  /// The server call that makes the change permanent.
+  final Future<Result<Object?>> Function() commit;
+
+  @override
+  List<Object?> get props => [apply, commit];
+}
+
+/// Abandons the fetch in flight: its response is discarded and loading flags
+/// clear. Loaded items are kept.
+final class GenericListCancelled<T, F> extends GenericListEvent<T, F> {
+  /// Creates a cancel event.
+  const GenericListCancelled();
+}

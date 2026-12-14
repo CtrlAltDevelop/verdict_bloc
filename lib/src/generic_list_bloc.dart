@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:verdict/verdict.dart';
@@ -57,6 +59,33 @@ abstract class GenericListBloc<T, F>
     on<GenericListLoadMore<T, F>>(_onLoadMore);
     on<GenericListFilterApplied<T, F>>(_onFilterApplied);
     on<GenericListItemsUpdated<T, F>>(_onItemsUpdated);
+    on<GenericListSearched<T, F>>(_onSearched);
+    on<GenericListNearEnd<T, F>>(_onNearEnd);
+    on<GenericListOptimisticUpdate<T, F>>(_onOptimisticUpdate);
+    on<GenericListCancelled<T, F>>(_onCancelled);
+  }
+
+  /// How long a search waits for further keystrokes before fetching.
+  Duration get searchDebounce => const Duration(milliseconds: 300);
+
+  /// How many items may remain below the viewport before a
+  /// [GenericListNearEnd] event loads the next page.
+  int get prefetchThreshold => 5;
+
+  /// Returns a copy of [filter] carrying the search [query].
+  ///
+  /// The default returns [filter] unchanged, so a bloc that never receives a
+  /// [GenericListSearched] event needs no override.
+  F withQuery(F filter, String query) => filter;
+
+  Timer? _searchTimer;
+  String _query = '';
+  bool _refreshing = false;
+
+  @override
+  Future<void> close() {
+    _searchTimer?.cancel();
+    return super.close();
   }
 
   /// How many items to request per page. Override to change it.
@@ -119,6 +148,7 @@ abstract class GenericListBloc<T, F>
       initialLoadFailed: initialLoadFailed,
       isLoading: isLoading,
       isLoadingMore: _isLoadingMore,
+      isRefreshing: _refreshing,
       totalCount: _totalCount,
     );
   }
@@ -174,8 +204,11 @@ abstract class GenericListBloc<T, F>
     GenericListRefreshed<T, F> event,
     Emitter<AppBlocState<GenericListReady<T, F>>> emit,
   ) async {
+    // A refresh already running will deliver the same data.
+    if (_refreshing) return;
     final filter = _activeFilter ?? defaultFilter;
     _isLoadingMore = false;
+    _refreshing = true;
     emit(_buildReady(isLoading: true));
     await _fetch(emit, filter, skip: 0, activeFilter: filter);
   }
@@ -189,6 +222,7 @@ abstract class GenericListBloc<T, F>
       // in flight cannot land on top of them.
       _requestId++;
       _isLoadingMore = false;
+      _refreshing = false;
       emit(
         _buildReady(
           items: event.prefetchedItems,
@@ -201,6 +235,7 @@ abstract class GenericListBloc<T, F>
     }
 
     _isLoadingMore = false;
+    _refreshing = false;
     emit(_buildReady(items: null, isLoading: true));
     await _fetch(emit, event.filter, skip: 0, activeFilter: event.filter);
   }
@@ -210,7 +245,7 @@ abstract class GenericListBloc<T, F>
     Emitter<AppBlocState<GenericListReady<T, F>>> emit,
   ) async {
     final loaded = _items;
-    if (loaded == null || !_hasMore || _isLoadingMore) return;
+    if (loaded == null || !_hasMore || _isLoadingMore || _refreshing) return;
 
     _isLoadingMore = true;
     // Emit before awaiting so the footer spinner is visible for the whole
@@ -264,7 +299,66 @@ abstract class GenericListBloc<T, F>
   ) {
     final loaded = _items;
     if (loaded == null) return;
-    emit(_buildReady(items: event.updater(loaded)));
+    final updated = event.updater(loaded);
+    // Nothing changed: skip the emit and the deep list comparison it costs.
+    if (identical(updated, loaded)) return;
+    emit(_buildReady(items: updated));
+  }
+
+  void _onSearched(
+    GenericListSearched<T, F> event,
+    Emitter<AppBlocState<GenericListReady<T, F>>> emit,
+  ) {
+    _searchTimer?.cancel();
+    if (event.query == _query) return;
+    _searchTimer = Timer(searchDebounce, () {
+      if (isClosed) return;
+      _query = event.query;
+      add(
+        GenericListFilterApplied<T, F>(
+          withQuery(_activeFilter ?? defaultFilter, event.query),
+        ),
+      );
+    });
+  }
+
+  Future<void> _onNearEnd(
+    GenericListNearEnd<T, F> event,
+    Emitter<AppBlocState<GenericListReady<T, F>>> emit,
+  ) async {
+    if (event.remaining > prefetchThreshold) return;
+    await _onLoadMore(GenericListLoadMore<T, F>(), emit);
+  }
+
+  Future<void> _onOptimisticUpdate(
+    GenericListOptimisticUpdate<T, F> event,
+    Emitter<AppBlocState<GenericListReady<T, F>>> emit,
+  ) async {
+    final before = _items;
+    if (before == null) return;
+    final applied = event.apply(before);
+    emit(_buildReady(items: applied));
+
+    final result = await event.commit();
+    if (isClosed) return;
+    if (result case Err(:final failure)) {
+      // Only roll back if nothing else rewrote the list in the meantime.
+      final settled = identical(_items, applied)
+          ? _buildReady(items: before)
+          : _buildReady();
+      _emitFailure(emit, failure, settled);
+    }
+  }
+
+  void _onCancelled(
+    GenericListCancelled<T, F> event,
+    Emitter<AppBlocState<GenericListReady<T, F>>> emit,
+  ) {
+    // Bumping the sequence makes any fetch in flight land as stale.
+    _requestId++;
+    _isLoadingMore = false;
+    _refreshing = false;
+    emit(_buildReady(initialLoadFailed: false));
   }
 
   /// [page] without the items whose [itemKey] is already in [loaded], plus the
@@ -292,6 +386,7 @@ abstract class GenericListBloc<T, F>
       withPaging(filter, skip: skip, take: pageSize),
     );
     if (isClosed || requestId != _requestId) return;
+    _refreshing = false;
 
     switch (result) {
       case Ok(:final value):

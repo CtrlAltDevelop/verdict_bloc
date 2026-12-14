@@ -20,6 +20,7 @@ final class GenericListReady<T, F>
     this.initialLoadFailed = false,
     this.isLoading = false,
     this.isLoadingMore = false,
+    this.isRefreshing = false,
     this.totalCount,
   });
 
@@ -52,6 +53,11 @@ final class GenericListReady<T, F>
   /// forever between fetches and keeps spinning after an append fails.
   final bool isLoadingMore;
 
+  /// Whether a refresh is in flight. [items] stays loaded meanwhile, so show a
+  /// pull-to-refresh indicator, not a blank loading screen. [isLoading] is
+  /// also `true` during a refresh.
+  final bool isRefreshing;
+
   /// Server-reported total for [activeFilter], from the load that produced
   /// [items].
   ///
@@ -69,6 +75,7 @@ final class GenericListReady<T, F>
     initialLoadFailed,
     isLoading,
     isLoadingMore,
+    isRefreshing,
     totalCount,
   ];
 }
