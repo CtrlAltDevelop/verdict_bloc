@@ -270,6 +270,7 @@ bloc.add(GenericListFilterApplied(
 | `GenericListNearEnd(remaining)` | Load the next page when within `prefetchThreshold`       |
 | `GenericListOptimisticUpdate`   | Apply now, commit to the server, roll back on failure    |
 | `GenericListCancelled`          | Drop the fetch in flight, keep loaded items              |
+| `GenericListLoadPrevious`       | Prepend the page before the first item (see `initialSkip`) |
 
 ```dart
 @override
@@ -284,6 +285,10 @@ bloc.add(GenericListOptimisticUpdate<Item, ItemFilter>(
   () => api.delete(id),
 ));
 ```
+
+To open a list mid-way, override `initialSkip`; `hasPrevious` then reports
+that earlier rows exist and `GenericListLoadPrevious` prepends them
+(`isLoadingPrevious` while it runs). A refresh restarts from offset 0.
 
 A refresh keeps `items` and sets `isRefreshing` (and `isLoading`), so show a
 pull-to-refresh indicator rather than a blank screen. Overlapping refreshes

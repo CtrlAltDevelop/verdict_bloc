@@ -13,6 +13,10 @@
 - **New: `GenericListReady.isRefreshing`** — a refresh keeps the items on
   screen and flags itself apart from a first load. A refresh dispatched while
   one is running is coalesced, and load-more waits for it.
+- **New: `GenericListLoadPrevious`** and `GenericListBloc.initialSkip` — open a
+  list mid-way (deep link, restored scroll) and prepend the preceding page on
+  demand. `GenericListReady.hasPrevious` / `isLoadingPrevious` drive the UI;
+  load-more continues after the loaded items, and a refresh restarts at 0.
 - **Faster: `GenericListItemsUpdated`** skips the emit (and the deep list
   comparison) when the updater returns the same list instance.
 - All additions are backward compatible.
