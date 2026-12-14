@@ -17,6 +17,28 @@
   list mid-way (deep link, restored scroll) and prepend the preceding page on
   demand. `GenericListReady.hasPrevious` / `isLoadingPrevious` drive the UI;
   load-more continues after the loaded items, and a refresh restarts at 0.
+- **New: `GenericListViewChanged`** — a local filter and sort over the loaded
+  items, with no fetch. `where` keeps items, `sortBy` orders them; read the
+  result from `GenericListReady.visibleItems` (filter first, then sort). Each
+  event replaces the previous view; dispatch it with no arguments to clear it.
+  `viewWhere` / `viewSortBy` expose the active view. It covers loaded pages
+  only; use `GenericListFilterApplied` to filter on the server.
+- **New: multi-selection** — `GenericListSelectionToggled(item)`,
+  `GenericListSelectAll` (every item in `visibleItems`) and
+  `GenericListSelectionCleared`. `GenericListReady.selectedItems` keeps pick
+  order and `isSelecting` is true while any are selected. Items match by
+  `itemKey` when set, otherwise by equality. `GenericListFilterApplied` clears
+  the selection.
+- **New: stale-while-revalidate first-page cache** — override `cacheTtl`
+  (`null`, no cache, by default). `GenericListFilterApplied` for a filter seen
+  before shows its cached first page at once: a fresh entry is used as is, a
+  stale one is shown while a refetch runs (`isRefreshing`). Entries are keyed
+  by filter (give it value equality) and never evicted. `now()` is the clock,
+  overridable in tests.
+- **New: retry with exponential backoff** — override `maxRetries` (default `0`,
+  no retry) to retry a failed page fetch before reporting the failure.
+  `retryDelay(attempt)` waits 500 ms, 1 s, 2 s, ... by default; override it for
+  another schedule. Retrying stops once the request is superseded or cancelled.
 - **Faster: `GenericListItemsUpdated`** skips the emit (and the deep list
   comparison) when the updater returns the same list instance.
 - All additions are backward compatible.

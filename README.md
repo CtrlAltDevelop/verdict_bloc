@@ -294,6 +294,48 @@ A refresh keeps `items` and sets `isRefreshing` (and `isLoading`), so show a
 pull-to-refresh indicator rather than a blank screen. Overlapping refreshes
 are coalesced into one request.
 
+### Local view, selection, caching, retries
+
+| Event                          | Effect                                              |
+| ------------------------------ | --------------------------------------------------- |
+| `GenericListViewChanged`       | Local `where` / `sortBy` over loaded items; no args clears it |
+| `GenericListSelectionToggled`  | Select or deselect one item                         |
+| `GenericListSelectAll`         | Select every item in `visibleItems`                 |
+| `GenericListSelectionCleared`  | Deselect everything                                 |
+
+```dart
+bloc.add(GenericListViewChanged<Item, ItemFilter>(
+  where: (i) => i.active,
+  sortBy: (a, b) => a.name.compareTo(b.name),
+));
+// Render ready.visibleItems, not ready.items.
+```
+
+`visibleItems` is `items` filtered by `viewWhere`, then sorted by `viewSortBy`.
+The view only covers pages already loaded; use `GenericListFilterApplied` to
+filter on the server. `selectedItems` keeps pick order, `isSelecting` says
+whether any are selected, and items match by `itemKey` when set, otherwise by
+equality. Applying a server filter clears the selection.
+
+Override `cacheTtl` (default `null`, no cache) to keep each filter's first page.
+`GenericListFilterApplied` for a filter seen before shows the cached page at
+once: fresh entries are used as is, stale ones are shown while a refetch runs
+(`isRefreshing`). The filter is the cache key, so give it value equality;
+entries are not evicted.
+
+Override `maxRetries` (default `0`) to retry a failed page fetch before the
+error is reported. `retryDelay(attempt)` doubles from 500 ms (500 ms, 1 s,
+2 s, ...); override it for another schedule. A retry stops once a refresh,
+filter change or `GenericListCancelled` supersedes the request.
+
+```dart
+@override
+int get maxRetries => 3;
+
+@override
+Duration? get cacheTtl => const Duration(minutes: 5);
+```
+
 ## Example
 
 **[Live demo](https://ctrlaltdevelop.github.io/verdict_bloc/)** — the example
