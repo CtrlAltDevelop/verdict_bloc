@@ -20,7 +20,13 @@ final class GenericListReady<T, F>
     this.initialLoadFailed = false,
     this.isLoading = false,
     this.isLoadingMore = false,
+    this.isRefreshing = false,
     this.totalCount,
+    this.viewWhere,
+    this.viewSortBy,
+    this.selectedItems = const [],
+    this.hasPrevious = false,
+    this.isLoadingPrevious = false,
   });
 
   /// The items loaded so far, across every page fetched.
@@ -52,11 +58,46 @@ final class GenericListReady<T, F>
   /// forever between fetches and keeps spinning after an append fails.
   final bool isLoadingMore;
 
+  /// Whether a refresh is in flight. [items] stays loaded meanwhile, so show a
+  /// pull-to-refresh indicator, not a blank loading screen. [isLoading] is
+  /// also `true` during a refresh.
+  final bool isRefreshing;
+
   /// Server-reported total for [activeFilter], from the load that produced
   /// [items].
   ///
   /// Lets a filter sheet show a result count without a fetch of its own.
   final int? totalCount;
+
+  /// Local predicate set by [GenericListViewChanged], or `null`.
+  final bool Function(T item)? viewWhere;
+
+  /// Local ordering set by [GenericListViewChanged], or `null`.
+  final int Function(T a, T b)? viewSortBy;
+
+  /// Whether an earlier page exists before [items]. Only a bloc that starts
+  /// past the beginning ([GenericListBloc.initialSkip]) has one.
+  final bool hasPrevious;
+
+  /// Whether the previous page is being prepended right now.
+  final bool isLoadingPrevious;
+
+  /// Items picked with [GenericListSelectionToggled] or
+  /// [GenericListSelectAll], in the order they were picked.
+  final List<T> selectedItems;
+
+  /// Whether anything is selected.
+  bool get isSelecting => selectedItems.isNotEmpty;
+
+  /// [items] with the local view applied: filtered by [viewWhere], then
+  /// ordered by [viewSortBy]. Equal to [items] when no view is set.
+  List<T>? get visibleItems {
+    final all = items;
+    if (all == null || (viewWhere == null && viewSortBy == null)) return all;
+    final kept = viewWhere == null ? [...all] : all.where(viewWhere!).toList();
+    if (viewSortBy != null) kept.sort(viewSortBy);
+    return kept;
+  }
 
   @override
   GenericListReady<T, F> get ready => this;
@@ -69,6 +110,12 @@ final class GenericListReady<T, F>
     initialLoadFailed,
     isLoading,
     isLoadingMore,
+    isRefreshing,
     totalCount,
+    viewWhere,
+    viewSortBy,
+    selectedItems,
+    hasPrevious,
+    isLoadingPrevious,
   ];
 }

@@ -179,9 +179,8 @@ class HomePage extends StatelessWidget {
             'against an API that fails every third request.',
           ),
           isThreeLine: true,
-          onTap: () => Navigator.of(
-            context,
-          ).push(MaterialPageRoute<void>(builder: (_) => const ItemsPage())),
+          onTap: () => Navigator.of(context)
+              .push(MaterialPageRoute<void>(builder: (_) => const ItemsPage())),
         ),
       ],
     ),

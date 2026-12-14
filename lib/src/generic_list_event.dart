@@ -85,3 +85,118 @@ final class GenericListItemsUpdated<T, F> extends GenericListEvent<T, F> {
   @override
   List<Object?> get props => [updater];
 }
+
+/// Searches for [query], after waiting [GenericListBloc.searchDebounce] for
+/// further keystrokes. Only the last query in a burst is fetched.
+///
+/// The bloc must override [GenericListBloc.withQuery] to put the query into
+/// its filter. A query equal to the current one is ignored.
+final class GenericListSearched<T, F> extends GenericListEvent<T, F> {
+  /// Creates a search event.
+  const GenericListSearched(this.query);
+
+  /// The text to search for.
+  final String query;
+
+  @override
+  List<Object?> get props => [query];
+}
+
+/// Reports how many items remain below the viewport, for infinite scroll.
+///
+/// Loads the next page once [remaining] is within
+/// [GenericListBloc.prefetchThreshold], so it arrives before the user hits
+/// the end. Dispatch it freely from a scroll listener or `itemBuilder`.
+final class GenericListNearEnd<T, F> extends GenericListEvent<T, F> {
+  /// Creates a near-end event.
+  const GenericListNearEnd({required this.remaining});
+
+  /// Items still below the last visible one.
+  final int remaining;
+
+  @override
+  List<Object?> get props => [remaining];
+}
+
+/// Applies [apply] to the items at once, then runs [commit] on the server.
+///
+/// If [commit] returns an error, the previous items are restored (unless
+/// something else rewrote the list meanwhile) and the failure is reported.
+final class GenericListOptimisticUpdate<T, F> extends GenericListEvent<T, F> {
+  /// Creates an optimistic update.
+  const GenericListOptimisticUpdate(this.apply, this.commit);
+
+  /// Returns the new items from the currently loaded ones.
+  final List<T> Function(List<T> items) apply;
+
+  /// The server call that makes the change permanent.
+  final Future<Result<Object?>> Function() commit;
+
+  @override
+  List<Object?> get props => [apply, commit];
+}
+
+/// Abandons the fetch in flight: its response is discarded and loading flags
+/// clear. Loaded items are kept.
+final class GenericListCancelled<T, F> extends GenericListEvent<T, F> {
+  /// Creates a cancel event.
+  const GenericListCancelled();
+}
+
+/// Sets a local filter and ordering over the loaded items, without a fetch.
+///
+/// Read the result from [GenericListReady.visibleItems]. Each event replaces
+/// the previous view; dispatch it with no arguments to clear it. The view only
+/// covers pages already loaded — use [GenericListFilterApplied] to filter on
+/// the server.
+final class GenericListViewChanged<T, F> extends GenericListEvent<T, F> {
+  /// Creates a view change.
+  const GenericListViewChanged({this.where, this.sortBy});
+
+  /// Keeps only the items it returns `true` for.
+  final bool Function(T item)? where;
+
+  /// Orders the kept items, like a [List.sort] comparator.
+  final int Function(T a, T b)? sortBy;
+
+  @override
+  List<Object?> get props => [where, sortBy];
+}
+
+/// Selects [item], or deselects it if already selected.
+///
+/// Items are matched by [GenericListBloc.itemKey] when set, otherwise by
+/// equality.
+final class GenericListSelectionToggled<T, F> extends GenericListEvent<T, F> {
+  /// Creates a toggle for [item].
+  const GenericListSelectionToggled(this.item);
+
+  /// The item to toggle.
+  final T item;
+
+  @override
+  List<Object?> get props => [item];
+}
+
+/// Selects every item the local view shows
+/// ([GenericListReady.visibleItems]).
+final class GenericListSelectAll<T, F> extends GenericListEvent<T, F> {
+  /// Creates a select-all event.
+  const GenericListSelectAll();
+}
+
+/// Deselects everything. A [GenericListFilterApplied] does the same.
+final class GenericListSelectionCleared<T, F> extends GenericListEvent<T, F> {
+  /// Creates a clear-selection event.
+  const GenericListSelectionCleared();
+}
+
+/// Prepends the page before the first loaded item.
+///
+/// For a list that starts mid-way ([GenericListBloc.initialSkip]) — a deep
+/// link, a restored scroll position. Ignored when nothing precedes the loaded
+/// items, when a fetch is in flight, or before anything has loaded.
+final class GenericListLoadPrevious<T, F> extends GenericListEvent<T, F> {
+  /// Creates a load-previous event.
+  const GenericListLoadPrevious();
+}

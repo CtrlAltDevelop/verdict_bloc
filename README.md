@@ -1,5 +1,7 @@
 # verdict_bloc
 
+**▶ [Live demo](https://ctrlaltdevelop.github.io/verdict_bloc/)** — the example app, running in your browser.
+
 [![pub package](https://img.shields.io/pub/v/verdict_bloc.svg)](https://pub.dev/packages/verdict_bloc)
 [![pub points](https://img.shields.io/pub/points/verdict_bloc)](https://pub.dev/packages/verdict_bloc/score)
 [![live demo](https://img.shields.io/badge/live-demo-brightgreen)](https://ctrlaltdevelop.github.io/verdict_bloc/)
@@ -66,7 +68,7 @@ void _onRefresh(Refresh event, Emitter<ProfileState> emit) async {
 
 ```yaml
 dependencies:
-  verdict_bloc: ">=2.3.0 <3.0.0"
+  verdict_bloc: ">=2.4.0 <3.0.0"
 ```
 
 Requires Dart 3.12.0 / Flutter 3.44.0 or newer, and works with `flutter_bloc`
@@ -258,6 +260,80 @@ bloc.add(GenericListFilterApplied(
   prefetchedHasMore: preview.hasMore,
   prefetchedTotalCount: preview.total,
 ));
+```
+
+### Search, prefetch, optimistic updates, cancel
+
+| Event                           | Effect                                                   |
+| ------------------------------- | -------------------------------------------------------- |
+| `GenericListSearched(query)`    | Debounced search; override `withQuery` and `searchDebounce` |
+| `GenericListNearEnd(remaining)` | Load the next page when within `prefetchThreshold`       |
+| `GenericListOptimisticUpdate`   | Apply now, commit to the server, roll back on failure    |
+| `GenericListCancelled`          | Drop the fetch in flight, keep loaded items              |
+| `GenericListLoadPrevious`       | Prepend the page before the first item (see `initialSkip`) |
+
+```dart
+@override
+ItemFilter withQuery(ItemFilter filter, String query) =>
+    filter.copyWith(query: query);
+
+// in itemBuilder:
+bloc.add(GenericListNearEnd(remaining: items.length - index - 1));
+
+bloc.add(GenericListOptimisticUpdate<Item, ItemFilter>(
+  (items) => items.where((i) => i.id != id).toList(),
+  () => api.delete(id),
+));
+```
+
+To open a list mid-way, override `initialSkip`; `hasPrevious` then reports
+that earlier rows exist and `GenericListLoadPrevious` prepends them
+(`isLoadingPrevious` while it runs). A refresh restarts from offset 0.
+
+A refresh keeps `items` and sets `isRefreshing` (and `isLoading`), so show a
+pull-to-refresh indicator rather than a blank screen. Overlapping refreshes
+are coalesced into one request.
+
+### Local view, selection, caching, retries
+
+| Event                          | Effect                                              |
+| ------------------------------ | --------------------------------------------------- |
+| `GenericListViewChanged`       | Local `where` / `sortBy` over loaded items; no args clears it |
+| `GenericListSelectionToggled`  | Select or deselect one item                         |
+| `GenericListSelectAll`         | Select every item in `visibleItems`                 |
+| `GenericListSelectionCleared`  | Deselect everything                                 |
+
+```dart
+bloc.add(GenericListViewChanged<Item, ItemFilter>(
+  where: (i) => i.active,
+  sortBy: (a, b) => a.name.compareTo(b.name),
+));
+// Render ready.visibleItems, not ready.items.
+```
+
+`visibleItems` is `items` filtered by `viewWhere`, then sorted by `viewSortBy`.
+The view only covers pages already loaded; use `GenericListFilterApplied` to
+filter on the server. `selectedItems` keeps pick order, `isSelecting` says
+whether any are selected, and items match by `itemKey` when set, otherwise by
+equality. Applying a server filter clears the selection.
+
+Override `cacheTtl` (default `null`, no cache) to keep each filter's first page.
+`GenericListFilterApplied` for a filter seen before shows the cached page at
+once: fresh entries are used as is, stale ones are shown while a refetch runs
+(`isRefreshing`). The filter is the cache key, so give it value equality;
+entries are not evicted.
+
+Override `maxRetries` (default `0`) to retry a failed page fetch before the
+error is reported. `retryDelay(attempt)` doubles from 500 ms (500 ms, 1 s,
+2 s, ...); override it for another schedule. A retry stops once a refresh,
+filter change or `GenericListCancelled` supersedes the request.
+
+```dart
+@override
+int get maxRetries => 3;
+
+@override
+Duration? get cacheTtl => const Duration(minutes: 5);
 ```
 
 ## Example

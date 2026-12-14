@@ -1,3 +1,48 @@
+## 2.4.0
+
+- **New: `GenericListSearched`** — debounced search. Override `withQuery` to put
+  the query in your filter; `searchDebounce` (300 ms) sets the wait. Only the
+  last query in a burst is fetched; a repeat of the current query is ignored.
+- **New: `GenericListNearEnd`** — infinite scroll with prefetch. Dispatch it
+  with the items remaining below the viewport; the next page loads once that is
+  within `prefetchThreshold` (5).
+- **New: `GenericListOptimisticUpdate`** — apply a change at once, then run the
+  server call; a failure restores the previous items and reports the error.
+- **New: `GenericListCancelled`** — abandons the fetch in flight; its response
+  is discarded and loading flags clear.
+- **New: `GenericListReady.isRefreshing`** — a refresh keeps the items on
+  screen and flags itself apart from a first load. A refresh dispatched while
+  one is running is coalesced, and load-more waits for it.
+- **New: `GenericListLoadPrevious`** and `GenericListBloc.initialSkip` — open a
+  list mid-way (deep link, restored scroll) and prepend the preceding page on
+  demand. `GenericListReady.hasPrevious` / `isLoadingPrevious` drive the UI;
+  load-more continues after the loaded items, and a refresh restarts at 0.
+- **New: `GenericListViewChanged`** — a local filter and sort over the loaded
+  items, with no fetch. `where` keeps items, `sortBy` orders them; read the
+  result from `GenericListReady.visibleItems` (filter first, then sort). Each
+  event replaces the previous view; dispatch it with no arguments to clear it.
+  `viewWhere` / `viewSortBy` expose the active view. It covers loaded pages
+  only; use `GenericListFilterApplied` to filter on the server.
+- **New: multi-selection** — `GenericListSelectionToggled(item)`,
+  `GenericListSelectAll` (every item in `visibleItems`) and
+  `GenericListSelectionCleared`. `GenericListReady.selectedItems` keeps pick
+  order and `isSelecting` is true while any are selected. Items match by
+  `itemKey` when set, otherwise by equality. `GenericListFilterApplied` clears
+  the selection.
+- **New: stale-while-revalidate first-page cache** — override `cacheTtl`
+  (`null`, no cache, by default). `GenericListFilterApplied` for a filter seen
+  before shows its cached first page at once: a fresh entry is used as is, a
+  stale one is shown while a refetch runs (`isRefreshing`). Entries are keyed
+  by filter (give it value equality) and never evicted. `now()` is the clock,
+  overridable in tests.
+- **New: retry with exponential backoff** — override `maxRetries` (default `0`,
+  no retry) to retry a failed page fetch before reporting the failure.
+  `retryDelay(attempt)` waits 500 ms, 1 s, 2 s, ... by default; override it for
+  another schedule. Retrying stops once the request is superseded or cancelled.
+- **Faster: `GenericListItemsUpdated`** skips the emit (and the deep list
+  comparison) when the updater returns the same list instance.
+- All additions are backward compatible.
+
 ## 2.3.1
 
 - Licensed under BSD-3-Clause. Requires a newer Dart SDK and Flutter; dependencies upgraded. No change to the public API.
