@@ -68,7 +68,7 @@ void _onRefresh(Refresh event, Emitter<ProfileState> emit) async {
 
 ```yaml
 dependencies:
-  verdict_bloc: ">=2.3.0 <3.0.0"
+  verdict_bloc: ">=2.4.0 <3.0.0"
 ```
 
 Requires Dart 3.12.0 / Flutter 3.44.0 or newer, and works with `flutter_bloc`
