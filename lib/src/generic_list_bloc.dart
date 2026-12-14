@@ -96,6 +96,15 @@ abstract class GenericListBloc<T, F>
   // shortcut: unbounded, one entry per filter, evict when filters are many.
   final Map<F, _CacheEntry<T>> _cache = {};
 
+  /// How many times a failed page fetch is retried before the failure is
+  /// reported. The default, `0`, never retries.
+  int get maxRetries => 0;
+
+  /// The wait before retry number [attempt] (0-based): exponential from
+  /// 500 ms, doubling each time. Override for another schedule.
+  Duration retryDelay(int attempt) =>
+      Duration(milliseconds: 500 * (1 << attempt));
+
   Timer? _searchTimer;
   String _query = '';
   bool _refreshing = false;
@@ -297,12 +306,13 @@ abstract class GenericListBloc<T, F>
     // fetch, not just after it lands.
     emit(_buildReady());
     final requestId = ++_requestId;
-    final result = await fetchPage(
+    final result = await _fetchWithRetry(
       withPaging(
         _activeFilter ?? defaultFilter,
         skip: loaded.length + _droppedDuplicates,
         take: pageSize,
       ),
+      requestId,
     );
     if (isClosed || requestId != _requestId) return;
     _isLoadingMore = false;
@@ -448,6 +458,18 @@ abstract class GenericListBloc<T, F>
     emit(_buildReady(initialLoadFailed: false));
   }
 
+  /// [fetchPage], retried up to [maxRetries] times with [retryDelay] between
+  /// tries. Gives up early once [requestId] is no longer the current request.
+  Future<Result<PagedData<T>>> _fetchWithRetry(F filter, int requestId) async {
+    var attempt = 0;
+    while (true) {
+      final result = await fetchPage(filter);
+      if (result is Ok || attempt >= maxRetries) return result;
+      await Future<void>.delayed(retryDelay(attempt++));
+      if (isClosed || requestId != _requestId) return result;
+    }
+  }
+
   /// [page] without the items whose [itemKey] is already in [loaded], plus the
   /// key set covering [loaded] and the items kept.
   (List<T>, Set<Object>?) _withoutRepeats(List<T> loaded, List<T> page) {
@@ -469,8 +491,9 @@ abstract class GenericListBloc<T, F>
     F? activeFilter,
   }) async {
     final requestId = ++_requestId;
-    final result = await fetchPage(
+    final result = await _fetchWithRetry(
       withPaging(filter, skip: skip, take: pageSize),
+      requestId,
     );
     if (isClosed || requestId != _requestId) return;
     _refreshing = false;
