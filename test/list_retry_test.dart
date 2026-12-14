@@ -32,7 +32,10 @@ void main() {
     expect(bloc.requested, hasLength(3));
     expect(bloc.attempts, [0, 1]);
     expect(bloc.ready.items, [0, 1]);
-    expect(states.whereType<AppBlocMessage>(), isEmpty);
+    expect(
+      states.whereType<AppBlocMessage<GenericListReady<int, TestFilter>>>(),
+      isEmpty,
+    );
   });
 
   test('reports the failure once retries are exhausted', () async {
@@ -45,7 +48,10 @@ void main() {
     await sub.cancel();
 
     expect(bloc.requested, hasLength(2));
-    expect(states.whereType<AppBlocMessage>(), hasLength(1));
+    expect(
+      states.whereType<AppBlocMessage<GenericListReady<int, TestFilter>>>(),
+      hasLength(1),
+    );
     expect(bloc.ready.initialLoadFailed, isTrue);
   });
 
