@@ -22,6 +22,8 @@ final class GenericListReady<T, F>
     this.isLoadingMore = false,
     this.isRefreshing = false,
     this.totalCount,
+    this.viewWhere,
+    this.viewSortBy,
   });
 
   /// The items loaded so far, across every page fetched.
@@ -64,6 +66,22 @@ final class GenericListReady<T, F>
   /// Lets a filter sheet show a result count without a fetch of its own.
   final int? totalCount;
 
+  /// Local predicate set by [GenericListViewChanged], or `null`.
+  final bool Function(T item)? viewWhere;
+
+  /// Local ordering set by [GenericListViewChanged], or `null`.
+  final int Function(T a, T b)? viewSortBy;
+
+  /// [items] with the local view applied: filtered by [viewWhere], then
+  /// ordered by [viewSortBy]. Equal to [items] when no view is set.
+  List<T>? get visibleItems {
+    final all = items;
+    if (all == null || (viewWhere == null && viewSortBy == null)) return all;
+    final kept = viewWhere == null ? [...all] : all.where(viewWhere!).toList();
+    if (viewSortBy != null) kept.sort(viewSortBy);
+    return kept;
+  }
+
   @override
   GenericListReady<T, F> get ready => this;
 
@@ -77,5 +95,7 @@ final class GenericListReady<T, F>
     isLoadingMore,
     isRefreshing,
     totalCount,
+    viewWhere,
+    viewSortBy,
   ];
 }

@@ -142,3 +142,23 @@ final class GenericListCancelled<T, F> extends GenericListEvent<T, F> {
   /// Creates a cancel event.
   const GenericListCancelled();
 }
+
+/// Sets a local filter and ordering over the loaded items, without a fetch.
+///
+/// Read the result from [GenericListReady.visibleItems]. Each event replaces
+/// the previous view; dispatch it with no arguments to clear it. The view only
+/// covers pages already loaded — use [GenericListFilterApplied] to filter on
+/// the server.
+final class GenericListViewChanged<T, F> extends GenericListEvent<T, F> {
+  /// Creates a view change.
+  const GenericListViewChanged({this.where, this.sortBy});
+
+  /// Keeps only the items it returns `true` for.
+  final bool Function(T item)? where;
+
+  /// Orders the kept items, like a [List.sort] comparator.
+  final int Function(T a, T b)? sortBy;
+
+  @override
+  List<Object?> get props => [where, sortBy];
+}

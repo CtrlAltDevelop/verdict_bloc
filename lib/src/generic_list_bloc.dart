@@ -63,6 +63,7 @@ abstract class GenericListBloc<T, F>
     on<GenericListNearEnd<T, F>>(_onNearEnd);
     on<GenericListOptimisticUpdate<T, F>>(_onOptimisticUpdate);
     on<GenericListCancelled<T, F>>(_onCancelled);
+    on<GenericListViewChanged<T, F>>(_onViewChanged);
   }
 
   /// How long a search waits for further keystrokes before fetching.
@@ -81,6 +82,8 @@ abstract class GenericListBloc<T, F>
   Timer? _searchTimer;
   String _query = '';
   bool _refreshing = false;
+  bool Function(T item)? _viewWhere;
+  int Function(T a, T b)? _viewSortBy;
 
   @override
   Future<void> close() {
@@ -150,6 +153,8 @@ abstract class GenericListBloc<T, F>
       isLoadingMore: _isLoadingMore,
       isRefreshing: _refreshing,
       totalCount: _totalCount,
+      viewWhere: _viewWhere,
+      viewSortBy: _viewSortBy,
     );
   }
 
@@ -348,6 +353,15 @@ abstract class GenericListBloc<T, F>
           : _buildReady();
       _emitFailure(emit, failure, settled);
     }
+  }
+
+  void _onViewChanged(
+    GenericListViewChanged<T, F> event,
+    Emitter<AppBlocState<GenericListReady<T, F>>> emit,
+  ) {
+    _viewWhere = event.where;
+    _viewSortBy = event.sortBy;
+    emit(_buildReady());
   }
 
   void _onCancelled(
