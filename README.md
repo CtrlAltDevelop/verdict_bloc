@@ -1,5 +1,7 @@
 # verdict_bloc
 
+**▶ [Live demo](https://ctrlaltdevelop.github.io/verdict_bloc/)** — the example app, running in your browser.
+
 [![pub package](https://img.shields.io/pub/v/verdict_bloc.svg)](https://pub.dev/packages/verdict_bloc)
 [![pub points](https://img.shields.io/pub/points/verdict_bloc)](https://pub.dev/packages/verdict_bloc/score)
 [![live demo](https://img.shields.io/badge/live-demo-brightgreen)](https://ctrlaltdevelop.github.io/verdict_bloc/)
