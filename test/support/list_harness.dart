@@ -60,5 +60,4 @@ class TestListBloc extends GenericListBloc<int, TestFilter> {
   GenericListReady<int, TestFilter> get ready => state.ready;
 }
 
-Future<void> settle() =>
-    Future<void>.delayed(const Duration(milliseconds: 40));
+Future<void> settle() => Future<void>.delayed(const Duration(milliseconds: 40));

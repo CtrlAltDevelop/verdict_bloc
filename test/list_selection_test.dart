@@ -5,7 +5,8 @@ import 'support/list_harness.dart';
 
 class _KeyedBloc extends TestListBloc {
   @override
-  Object Function(int item)? get itemKey => (i) => i;
+  Object Function(int item)? get itemKey =>
+      (i) => i;
 }
 
 void main() {
