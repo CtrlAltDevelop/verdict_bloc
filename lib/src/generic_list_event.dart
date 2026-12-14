@@ -162,3 +162,31 @@ final class GenericListViewChanged<T, F> extends GenericListEvent<T, F> {
   @override
   List<Object?> get props => [where, sortBy];
 }
+
+/// Selects [item], or deselects it if already selected.
+///
+/// Items are matched by [GenericListBloc.itemKey] when set, otherwise by
+/// equality.
+final class GenericListSelectionToggled<T, F> extends GenericListEvent<T, F> {
+  /// Creates a toggle for [item].
+  const GenericListSelectionToggled(this.item);
+
+  /// The item to toggle.
+  final T item;
+
+  @override
+  List<Object?> get props => [item];
+}
+
+/// Selects every item the local view shows
+/// ([GenericListReady.visibleItems]).
+final class GenericListSelectAll<T, F> extends GenericListEvent<T, F> {
+  /// Creates a select-all event.
+  const GenericListSelectAll();
+}
+
+/// Deselects everything. A [GenericListFilterApplied] does the same.
+final class GenericListSelectionCleared<T, F> extends GenericListEvent<T, F> {
+  /// Creates a clear-selection event.
+  const GenericListSelectionCleared();
+}

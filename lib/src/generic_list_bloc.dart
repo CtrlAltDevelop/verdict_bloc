@@ -64,6 +64,9 @@ abstract class GenericListBloc<T, F>
     on<GenericListOptimisticUpdate<T, F>>(_onOptimisticUpdate);
     on<GenericListCancelled<T, F>>(_onCancelled);
     on<GenericListViewChanged<T, F>>(_onViewChanged);
+    on<GenericListSelectionToggled<T, F>>(_onSelectionToggled);
+    on<GenericListSelectAll<T, F>>(_onSelectAll);
+    on<GenericListSelectionCleared<T, F>>(_onSelectionCleared);
   }
 
   /// How long a search waits for further keystrokes before fetching.
@@ -84,6 +87,7 @@ abstract class GenericListBloc<T, F>
   bool _refreshing = false;
   bool Function(T item)? _viewWhere;
   int Function(T a, T b)? _viewSortBy;
+  Map<Object, T> _selected = const {};
 
   @override
   Future<void> close() {
@@ -155,6 +159,7 @@ abstract class GenericListBloc<T, F>
       totalCount: _totalCount,
       viewWhere: _viewWhere,
       viewSortBy: _viewSortBy,
+      selectedItems: _selected.values.toList(growable: false),
     );
   }
 
@@ -222,6 +227,7 @@ abstract class GenericListBloc<T, F>
     GenericListFilterApplied<T, F> event,
     Emitter<AppBlocState<GenericListReady<T, F>>> emit,
   ) async {
+    _selected = const {};
     if (event.prefetchedItems != null) {
       // Adopt the caller's results, and bump the sequence so any fetch still
       // in flight cannot land on top of them.
@@ -361,6 +367,39 @@ abstract class GenericListBloc<T, F>
   ) {
     _viewWhere = event.where;
     _viewSortBy = event.sortBy;
+    emit(_buildReady());
+  }
+
+  Object _selectionKey(T item) => itemKey?.call(item) ?? item as Object;
+
+  void _onSelectionToggled(
+    GenericListSelectionToggled<T, F> event,
+    Emitter<AppBlocState<GenericListReady<T, F>>> emit,
+  ) {
+    final key = _selectionKey(event.item);
+    _selected = _selected.containsKey(key)
+        ? {
+            for (final entry in _selected.entries)
+              if (entry.key != key) entry.key: entry.value,
+          }
+        : {..._selected, key: event.item};
+    emit(_buildReady());
+  }
+
+  void _onSelectAll(
+    GenericListSelectAll<T, F> event,
+    Emitter<AppBlocState<GenericListReady<T, F>>> emit,
+  ) {
+    final visible = _buildReady().visibleItems ?? const [];
+    _selected = {for (final item in visible) _selectionKey(item): item};
+    emit(_buildReady());
+  }
+
+  void _onSelectionCleared(
+    GenericListSelectionCleared<T, F> event,
+    Emitter<AppBlocState<GenericListReady<T, F>>> emit,
+  ) {
+    _selected = const {};
     emit(_buildReady());
   }
 

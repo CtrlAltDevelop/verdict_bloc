@@ -24,6 +24,7 @@ final class GenericListReady<T, F>
     this.totalCount,
     this.viewWhere,
     this.viewSortBy,
+    this.selectedItems = const [],
   });
 
   /// The items loaded so far, across every page fetched.
@@ -72,6 +73,13 @@ final class GenericListReady<T, F>
   /// Local ordering set by [GenericListViewChanged], or `null`.
   final int Function(T a, T b)? viewSortBy;
 
+  /// Items picked with [GenericListSelectionToggled] or
+  /// [GenericListSelectAll], in the order they were picked.
+  final List<T> selectedItems;
+
+  /// Whether anything is selected.
+  bool get isSelecting => selectedItems.isNotEmpty;
+
   /// [items] with the local view applied: filtered by [viewWhere], then
   /// ordered by [viewSortBy]. Equal to [items] when no view is set.
   List<T>? get visibleItems {
@@ -97,5 +105,6 @@ final class GenericListReady<T, F>
     totalCount,
     viewWhere,
     viewSortBy,
+    selectedItems,
   ];
 }
