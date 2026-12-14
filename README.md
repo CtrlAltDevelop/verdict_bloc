@@ -262,6 +262,33 @@ bloc.add(GenericListFilterApplied(
 ));
 ```
 
+### Search, prefetch, optimistic updates, cancel
+
+| Event                           | Effect                                                   |
+| ------------------------------- | -------------------------------------------------------- |
+| `GenericListSearched(query)`    | Debounced search; override `withQuery` and `searchDebounce` |
+| `GenericListNearEnd(remaining)` | Load the next page when within `prefetchThreshold`       |
+| `GenericListOptimisticUpdate`   | Apply now, commit to the server, roll back on failure    |
+| `GenericListCancelled`          | Drop the fetch in flight, keep loaded items              |
+
+```dart
+@override
+ItemFilter withQuery(ItemFilter filter, String query) =>
+    filter.copyWith(query: query);
+
+// in itemBuilder:
+bloc.add(GenericListNearEnd(remaining: items.length - index - 1));
+
+bloc.add(GenericListOptimisticUpdate<Item, ItemFilter>(
+  (items) => items.where((i) => i.id != id).toList(),
+  () => api.delete(id),
+));
+```
+
+A refresh keeps `items` and sets `isRefreshing` (and `isLoading`), so show a
+pull-to-refresh indicator rather than a blank screen. Overlapping refreshes
+are coalesced into one request.
+
 ## Example
 
 **[Live demo](https://ctrlaltdevelop.github.io/verdict_bloc/)** — the example

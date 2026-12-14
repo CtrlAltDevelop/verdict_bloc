@@ -1,3 +1,22 @@
+## 2.4.0
+
+- **New: `GenericListSearched`** — debounced search. Override `withQuery` to put
+  the query in your filter; `searchDebounce` (300 ms) sets the wait. Only the
+  last query in a burst is fetched; a repeat of the current query is ignored.
+- **New: `GenericListNearEnd`** — infinite scroll with prefetch. Dispatch it
+  with the items remaining below the viewport; the next page loads once that is
+  within `prefetchThreshold` (5).
+- **New: `GenericListOptimisticUpdate`** — apply a change at once, then run the
+  server call; a failure restores the previous items and reports the error.
+- **New: `GenericListCancelled`** — abandons the fetch in flight; its response
+  is discarded and loading flags clear.
+- **New: `GenericListReady.isRefreshing`** — a refresh keeps the items on
+  screen and flags itself apart from a first load. A refresh dispatched while
+  one is running is coalesced, and load-more waits for it.
+- **Faster: `GenericListItemsUpdated`** skips the emit (and the deep list
+  comparison) when the updater returns the same list instance.
+- All additions are backward compatible.
+
 ## 2.3.1
 
 - Licensed under BSD-3-Clause. Requires a newer Dart SDK and Flutter; dependencies upgraded. No change to the public API.
