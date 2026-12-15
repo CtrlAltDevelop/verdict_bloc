@@ -1,4 +1,4 @@
-# Publishes the example app to https://ctrlaltdevelop.github.io/verdict_bloc/
+# Publishes the example app to https://ctrlaltdev.me/verdict_bloc/
 # Repo Settings → Pages → Source must be "GitHub Actions".
 
 name: Pages
