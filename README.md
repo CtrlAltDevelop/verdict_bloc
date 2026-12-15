@@ -1,10 +1,10 @@
 # verdict_bloc
 
-**▶ [Live demo](https://ctrlaltdevelop.github.io/verdict_bloc/)** — the example app, running in your browser.
+**▶ [Live demo](https://ctrlaltdev.me/verdict_bloc/)** — the example app, running in your browser.
 
 [![pub package](https://img.shields.io/pub/v/verdict_bloc.svg)](https://pub.dev/packages/verdict_bloc)
 [![pub points](https://img.shields.io/pub/points/verdict_bloc)](https://pub.dev/packages/verdict_bloc/score)
-[![live demo](https://img.shields.io/badge/live-demo-brightgreen)](https://ctrlaltdevelop.github.io/verdict_bloc/)
+[![live demo](https://img.shields.io/badge/live-demo-brightgreen)](https://ctrlaltdev.me/verdict_bloc/)
 [![CI](https://github.com/CtrlAltDevelop/verdict_bloc/actions/workflows/ci.yml/badge.svg)](https://github.com/CtrlAltDevelop/verdict_bloc/actions/workflows/ci.yml)
 [![license: BSD-3-Clause](https://img.shields.io/badge/license-BSD--3--Clause-blue.svg)](https://github.com/CtrlAltDevelop/verdict_bloc/blob/main/LICENSE)
 [![Dart](https://img.shields.io/badge/Dart-%5E3.12-0175C2?logo=dart&logoColor=white)](https://dart.dev)
@@ -338,7 +338,7 @@ Duration? get cacheTtl => const Duration(minutes: 5);
 
 ## Example
 
-**[Live demo](https://ctrlaltdevelop.github.io/verdict_bloc/)** — the example
+**[Live demo](https://ctrlaltdev.me/verdict_bloc/)** — the example
 app, running in your browser.
 
 [`example/`](example) is a runnable app: a paginated list with pull-to-refresh,
