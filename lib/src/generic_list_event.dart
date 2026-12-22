@@ -106,7 +106,8 @@ final class GenericListSearched<T, F> extends GenericListEvent<T, F> {
 ///
 /// Loads the next page once [remaining] is within
 /// [GenericListBloc.prefetchThreshold], so it arrives before the user hits
-/// the end. Dispatch it freely from a scroll listener or `itemBuilder`.
+/// the end. Dispatch it freely from a scroll listener or `itemBuilder`: after
+/// a failed append it is ignored until a [GenericListLoadMore] or a reload.
 final class GenericListNearEnd<T, F> extends GenericListEvent<T, F> {
   /// Creates a near-end event.
   const GenericListNearEnd({required this.remaining});

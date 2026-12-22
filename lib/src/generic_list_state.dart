@@ -2,6 +2,9 @@ part of 'generic_list_bloc.dart';
 
 const Object _absent = Object();
 
+/// [GenericListReady.visibleItems], computed once per state.
+final Expando<List<Object?>> _visibleItems = Expando();
+
 /// The ready state of a [GenericListBloc].
 ///
 /// [items] distinguishes three situations that a plain empty list cannot:
@@ -91,12 +94,19 @@ final class GenericListReady<T, F>
 
   /// [items] with the local view applied: filtered by [viewWhere], then
   /// ordered by [viewSortBy]. Equal to [items] when no view is set.
+  ///
+  /// With a view set, the result is computed on first access and is
+  /// unmodifiable.
   List<T>? get visibleItems {
     final all = items;
     if (all == null || (viewWhere == null && viewSortBy == null)) return all;
+    final cached = _visibleItems[this];
+    if (cached != null) return cached as List<T>;
     final kept = viewWhere == null ? [...all] : all.where(viewWhere!).toList();
     if (viewSortBy != null) kept.sort(viewSortBy);
-    return kept;
+    final visible = List<T>.unmodifiable(kept);
+    _visibleItems[this] = visible;
+    return visible;
   }
 
   @override

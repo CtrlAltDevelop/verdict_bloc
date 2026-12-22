@@ -95,8 +95,22 @@ abstract class GenericListBloc<T, F>
   /// The clock behind [cacheTtl]. Override in tests.
   DateTime now() => DateTime.now();
 
-  // shortcut: unbounded, one entry per filter, evict when filters are many.
+  /// How many filters' first pages the cache holds. The least recently used
+  /// one is evicted beyond that.
+  int get maxCacheEntries => 50;
+
+  // Insertion order doubles as recency: the first key is the oldest.
   final Map<F, _CacheEntry<T>> _cache = {};
+  bool _appendFailed = false;
+
+  void _cachePut(F filter, _CacheEntry<T> entry) {
+    _cache
+      ..remove(filter)
+      ..[filter] = entry;
+    while (_cache.length > maxCacheEntries) {
+      _cache.remove(_cache.keys.first);
+    }
+  }
 
   /// How many times a failed page fetch is retried before the failure is
   /// reported. The default, `0`, never retries.
@@ -182,7 +196,10 @@ abstract class GenericListBloc<T, F>
       // A replaced list has unknown keys and no dropped rows to step over.
       _keys = null;
       _droppedDuplicates = 0;
-      if (!edit) _journal.clear();
+      if (!edit) {
+        _journal.clear();
+        _appendFailed = false;
+      }
     }
     if (hasMore != null) _hasMore = hasMore;
     if (activeFilter != null) _activeFilter = activeFilter;
@@ -303,6 +320,7 @@ abstract class GenericListBloc<T, F>
     final cached = ttl == null ? null : _cache[event.filter];
     if (cached != null) {
       _requestId++;
+      _cachePut(event.filter, cached);
       final stale = now().difference(cached.storedAt) >= ttl!;
       _refreshing = stale;
       emit(
@@ -339,6 +357,7 @@ abstract class GenericListBloc<T, F>
     }
 
     _isLoadingMore = true;
+    _appendFailed = false;
     // Emit before awaiting so the footer spinner is visible for the whole
     // fetch, not just after it lands.
     emit(_buildReady());
@@ -382,6 +401,7 @@ abstract class GenericListBloc<T, F>
         _keys = keys;
         _droppedDuplicates = dropped + (page.length - fresh.length);
       case Err(:final failure):
+        _appendFailed = true;
         _emitFailure(emit, failure, _buildReady());
     }
   }
@@ -469,7 +489,8 @@ abstract class GenericListBloc<T, F>
     GenericListNearEnd<T, F> event,
     Emitter<AppBlocState<GenericListReady<T, F>>> emit,
   ) async {
-    if (event.remaining > prefetchThreshold) return;
+    // A scroll listener fires constantly, so it must not retry a failed page.
+    if (event.remaining > prefetchThreshold || _appendFailed) return;
     await _onLoadMore(GenericListLoadMore<T, F>(), emit);
   }
 
@@ -607,7 +628,10 @@ abstract class GenericListBloc<T, F>
         );
         _startSkip = skip;
         if (cacheTtl != null) {
-          _cache[filter] = _CacheEntry(page, hasMore, value.totalCount, now());
+          _cachePut(
+            filter,
+            _CacheEntry(page, hasMore, value.totalCount, now()),
+          );
         }
         emit(
           _buildReady(
