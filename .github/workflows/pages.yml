@@ -28,7 +28,7 @@ jobs:
       - name: Build example for web
         working-directory: example
         run: flutter build web --release --base-href /verdict_bloc/
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: example/build/web
 
