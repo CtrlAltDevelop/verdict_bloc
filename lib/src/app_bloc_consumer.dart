@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:verdict/verdict.dart';
 
 import 'app_bloc_feedback.dart';
+import 'app_bloc_listener.dart';
 import 'app_bloc_state.dart';
 
 /// Builds from the always-available ready data of [B], and routes transient
@@ -51,30 +52,14 @@ class AppBlocConsumer<B extends BlocBase<S>, S extends AppBlocState<R>, R>
     // built — a failed save clears `isSaving`, for instance — so skipping it
     // would strand the UI on a spinner.
     buildWhen: (_, current) => current.kind == AppBlocStateKind.ready,
-    listener: _handleTransient,
+    listener: (context, state) => reportTransient(
+      context,
+      state,
+      onError: onError,
+      onSuccess: onSuccess,
+      onWarning: onWarning,
+      onInfo: onInfo,
+    ),
     builder: (context, state) => builder(context, state.ready),
   );
-
-  void _handleTransient(BuildContext context, S state) {
-    final delegate = AppBlocFeedback.maybeOf(context);
-    final message = state.feedbackMessage;
-
-    switch (state.kind) {
-      case AppBlocStateKind.error:
-        final failure = state.errorFailure;
-        if (failure == null) return;
-        (onError ?? delegate?.onError)?.call(context, failure);
-      case AppBlocStateKind.success:
-        if (message == null || message.isEmpty) return;
-        (onSuccess ?? delegate?.onSuccess)?.call(context, message);
-      case AppBlocStateKind.warning:
-        if (message == null || message.isEmpty) return;
-        (onWarning ?? delegate?.onWarning)?.call(context, message);
-      case AppBlocStateKind.info:
-        if (message == null || message.isEmpty) return;
-        (onInfo ?? delegate?.onInfo)?.call(context, message);
-      case AppBlocStateKind.ready:
-        break;
-    }
-  }
 }
