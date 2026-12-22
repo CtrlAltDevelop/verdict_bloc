@@ -1,16 +1,21 @@
 # verdict_bloc
 
-**▶ [Live demo](https://ctrlaltdev.me/verdict_bloc/)** — the example app, running in your browser.
+<p align="center">
+  <a href="https://ctrlaltdev.me/verdict_bloc/">
+    <img src="https://img.shields.io/badge/%E2%96%B6_LIVE_DEMO-Try_it_in_your_browser-0175C2?style=for-the-badge&logo=flutter&logoColor=white&labelColor=0F172A" alt="Live demo: try it in your browser" height="44">
+  </a>
+</p>
 
 [![pub package](https://img.shields.io/pub/v/verdict_bloc.svg)](https://pub.dev/packages/verdict_bloc)
 [![pub points](https://img.shields.io/pub/points/verdict_bloc)](https://pub.dev/packages/verdict_bloc/score)
-[![live demo](https://img.shields.io/badge/live-demo-brightgreen)](https://ctrlaltdev.me/verdict_bloc/)
-[![CI](https://github.com/CtrlAltDevelop/verdict_bloc/actions/workflows/ci.yml/badge.svg)](https://github.com/CtrlAltDevelop/verdict_bloc/actions/workflows/ci.yml)
+[![pub likes](https://img.shields.io/pub/likes/verdict_bloc)](https://pub.dev/packages/verdict_bloc/score)
+[![CI](https://github.com/CtrlAltDevelop/verdict_bloc/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/CtrlAltDevelop/verdict_bloc/actions/workflows/ci.yml?query=branch%3Amain)
 [![license: BSD-3-Clause](https://img.shields.io/badge/license-BSD--3--Clause-blue.svg)](https://github.com/CtrlAltDevelop/verdict_bloc/blob/main/LICENSE)
+[![live demo](https://img.shields.io/badge/demo-live-brightgreen)](https://ctrlaltdev.me/verdict_bloc/)
 [![Dart](https://img.shields.io/badge/Dart-%5E3.12-0175C2?logo=dart&logoColor=white)](https://dart.dev)
 [![Flutter](https://img.shields.io/badge/Flutter-%E2%89%A53.44-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
 [![flutter_bloc](https://img.shields.io/badge/flutter__bloc-9.x-1389FD)](https://pub.dev/packages/flutter_bloc)
-[![last commit](https://img.shields.io/github/last-commit/CtrlAltDevelop/verdict_bloc)](https://github.com/CtrlAltDevelop/verdict_bloc/commits)
+[![last commit](https://img.shields.io/github/last-commit/CtrlAltDevelop/verdict_bloc/main)](https://github.com/CtrlAltDevelop/verdict_bloc/commits/main)
 
 BLoC state where **transient states carry the last known good data**.
 Reporting an error or a success never blanks the screen behind it.
