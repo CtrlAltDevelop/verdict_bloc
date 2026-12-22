@@ -8,6 +8,7 @@ import 'app_bloc_state.dart';
 import 'paged_data.dart';
 
 part 'generic_list_event.dart';
+part 'generic_list_journal.dart';
 part 'generic_list_state.dart';
 
 /// A paginated, filterable, refreshable list, over items [T] and filter [F].
@@ -112,7 +113,11 @@ abstract class GenericListBloc<T, F>
   int get initialSkip => 0;
 
   Timer? _searchTimer;
-  String _query = '';
+
+  /// The query in the active filter, or `null` once a filter replaced it.
+  String? _query = '';
+  F? _searchedFilter;
+  final _Journal<T> _journal = _Journal<T>();
   bool _refreshing = false;
   bool Function(T item)? _viewWhere;
   int Function(T a, T b)? _viewSortBy;
@@ -170,12 +175,14 @@ abstract class GenericListBloc<T, F>
     bool initialLoadFailed = false,
     bool isLoading = false,
     Object? totalCount = _absent,
+    bool edit = false,
   }) {
     if (!identical(items, _absent)) {
       _items = items as List<T>?;
       // A replaced list has unknown keys and no dropped rows to step over.
       _keys = null;
       _droppedDuplicates = 0;
+      if (!edit) _journal.clear();
     }
     if (hasMore != null) _hasMore = hasMore;
     if (activeFilter != null) _activeFilter = activeFilter;
@@ -264,6 +271,12 @@ abstract class GenericListBloc<T, F>
     Emitter<AppBlocState<GenericListReady<T, F>>> emit,
   ) async {
     _selected = const {};
+    final query = _query;
+    if (query != null &&
+        !identical(event.filter, _searchedFilter) &&
+        event.filter != withQuery(event.filter, query)) {
+      _query = null;
+    }
     if (event.prefetchedItems != null) {
       // Adopt the caller's results, and bump the sequence so any fetch still
       // in flight cannot land on top of them.
@@ -306,7 +319,9 @@ abstract class GenericListBloc<T, F>
       }
       return;
     }
-    emit(_buildReady(items: null, isLoading: true));
+    // The filter is active from here on, so that a retry after a failed load
+    // asks for it rather than for the one it replaced.
+    emit(_buildReady(items: null, activeFilter: event.filter, isLoading: true));
     await _fetch(emit, event.filter, skip: 0, activeFilter: event.filter);
   }
 
@@ -328,12 +343,9 @@ abstract class GenericListBloc<T, F>
     // fetch, not just after it lands.
     emit(_buildReady());
     final requestId = ++_requestId;
+    final skip = _startSkip + loaded.length + _droppedDuplicates;
     final result = await _fetchWithRetry(
-      withPaging(
-        _activeFilter ?? defaultFilter,
-        skip: _startSkip + loaded.length + _droppedDuplicates,
-        take: pageSize,
-      ),
+      withPaging(_activeFilter ?? defaultFilter, skip: skip, take: pageSize),
       requestId,
     );
     if (isClosed || requestId != _requestId) return;
@@ -342,17 +354,21 @@ abstract class GenericListBloc<T, F>
     switch (result) {
       case Ok(:final value):
         final page = value.data ?? const [];
+        // Edits may have landed while the page was in flight.
+        final current = _items ?? loaded;
         final dropped = _droppedDuplicates;
-        final (fresh, keys) = _withoutRepeats(loaded, page);
+        final (fresh, keys) = _withoutRepeats(current, page);
         // Keep the total the first page reported when a later page omits it —
         // plenty of APIs send the count only on the first response.
         final total = value.totalCount ?? _totalCount;
-        final rowsFetched = _startSkip + loaded.length + dropped + page.length;
+        final rowsFetched = skip + page.length;
+        _journal.record((items) => [...items, ...fresh]);
         emit(
           _buildReady(
             // Nothing new to add: keep the list itself, which skips an O(n)
             // copy and lets state equality short-circuit on identity.
-            items: fresh.isEmpty ? loaded : [...loaded, ...fresh],
+            items: fresh.isEmpty ? current : [...current, ...fresh],
+            edit: true,
             hasMore: _hasMoreAfter(
               loadedCount: rowsFetched,
               pageLength: page.length,
@@ -400,15 +416,21 @@ abstract class GenericListBloc<T, F>
 
     switch (result) {
       case Ok(:final value):
-        final (fresh, keys) = _withoutRepeats(loaded, value.data ?? const []);
+        final current = _items ?? loaded;
+        final page = value.data ?? const [];
+        final dropped = _droppedDuplicates;
+        final (fresh, keys) = _withoutRepeats(current, page);
         _startSkip = skip;
+        _journal.record((items) => [...fresh, ...items]);
         emit(
           _buildReady(
-            items: fresh.isEmpty ? loaded : [...fresh, ...loaded],
+            items: fresh.isEmpty ? current : [...fresh, ...current],
             totalCount: value.totalCount ?? _totalCount,
+            edit: true,
           ),
         );
         _keys = keys;
+        _droppedDuplicates = dropped + (page.length - fresh.length);
       case Err(:final failure):
         _emitFailure(emit, failure, _buildReady());
     }
@@ -423,7 +445,9 @@ abstract class GenericListBloc<T, F>
     final updated = event.updater(loaded);
     // Nothing changed: skip the emit and the deep list comparison it costs.
     if (identical(updated, loaded)) return;
-    emit(_buildReady(items: updated));
+    _cache.clear();
+    _journal.record(event.updater);
+    emit(_buildReady(items: updated, edit: true));
   }
 
   void _onSearched(
@@ -435,11 +459,9 @@ abstract class GenericListBloc<T, F>
     _searchTimer = Timer(searchDebounce, () {
       if (isClosed) return;
       _query = event.query;
-      add(
-        GenericListFilterApplied<T, F>(
-          withQuery(_activeFilter ?? defaultFilter, event.query),
-        ),
-      );
+      final filter = withQuery(_activeFilter ?? defaultFilter, event.query);
+      _searchedFilter = filter;
+      add(GenericListFilterApplied<T, F>(filter));
     });
   }
 
@@ -457,16 +479,21 @@ abstract class GenericListBloc<T, F>
   ) async {
     final before = _items;
     if (before == null) return;
-    final applied = event.apply(before);
-    emit(_buildReady(items: applied));
+    final change = _journal.begin(before, event.apply);
+    _cache.clear();
+    emit(_buildReady(items: event.apply(before), edit: true));
 
     final result = await event.commit();
     if (isClosed) return;
+    // A page fetched while the commit ran may hold the old data.
+    _cache.clear();
+    final restored = _journal.settle(change, failed: result is Err);
     if (result case Err(:final failure)) {
-      // Only roll back if nothing else rewrote the list in the meantime.
-      final settled = identical(_items, applied)
-          ? _buildReady(items: before)
-          : _buildReady();
+      final dropped = _droppedDuplicates;
+      final settled = restored == null
+          ? _buildReady()
+          : _buildReady(items: restored, edit: true);
+      _droppedDuplicates = dropped;
       _emitFailure(emit, failure, settled);
     }
   }
@@ -517,12 +544,17 @@ abstract class GenericListBloc<T, F>
     GenericListCancelled<T, F> event,
     Emitter<AppBlocState<GenericListReady<T, F>>> emit,
   ) {
+    // A cancelled first load leaves nothing to show: offer a retry rather than
+    // reading as still loading.
+    final abandoned =
+        _items == null &&
+        (state.ready.isLoading || state.ready.initialLoadFailed);
     // Bumping the sequence makes any fetch in flight land as stale.
     _requestId++;
     _isLoadingMore = false;
     _isLoadingPrevious = false;
     _refreshing = false;
-    emit(_buildReady(initialLoadFailed: false));
+    emit(_buildReady(initialLoadFailed: abandoned));
   }
 
   /// [fetchPage], retried up to [maxRetries] times with [retryDelay] between

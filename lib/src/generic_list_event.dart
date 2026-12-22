@@ -120,8 +120,11 @@ final class GenericListNearEnd<T, F> extends GenericListEvent<T, F> {
 
 /// Applies [apply] to the items at once, then runs [commit] on the server.
 ///
-/// If [commit] returns an error, the previous items are restored (unless
-/// something else rewrote the list meanwhile) and the failure is reported.
+/// If [commit] returns an error, this change is undone and the failure is
+/// reported. Pages appended and edits made meanwhile are kept, by replaying
+/// them over the earlier items, so [apply] and any
+/// [GenericListItemsUpdated.updater] should be pure. A refresh or filter
+/// change in between replaces the list, and nothing is undone.
 final class GenericListOptimisticUpdate<T, F> extends GenericListEvent<T, F> {
   /// Creates an optimistic update.
   const GenericListOptimisticUpdate(this.apply, this.commit);
