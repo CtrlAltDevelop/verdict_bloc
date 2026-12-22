@@ -20,4 +20,5 @@ export 'src/app_bloc_feedback.dart';
 export 'src/app_bloc_page.dart';
 export 'src/app_bloc_state.dart';
 export 'src/generic_list_bloc.dart';
+export 'src/generic_list_section.dart';
 export 'src/paged_data.dart';

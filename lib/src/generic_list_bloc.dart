@@ -5,9 +5,11 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:verdict/verdict.dart';
 
 import 'app_bloc_state.dart';
+import 'generic_list_section.dart';
 import 'paged_data.dart';
 
 part 'generic_list_event.dart';
+part 'generic_list_extras.dart';
 part 'generic_list_journal.dart';
 part 'generic_list_state.dart';
 
@@ -69,6 +71,12 @@ abstract class GenericListBloc<T, F>
     on<GenericListSelectAll<T, F>>(_onSelectAll);
     on<GenericListSelectionCleared<T, F>>(_onSelectionCleared);
     on<GenericListLoadPrevious<T, F>>(_onLoadPrevious);
+    on<GenericListLoadMoreRetried<T, F>>(_onLoadMoreRetried);
+    on<GenericListCacheInvalidated<T, F>>(_onCacheInvalidated);
+    on<GenericListPollingStarted<T, F>>(_onPollingStarted);
+    on<GenericListPollingStopped<T, F>>(_onPollingStopped);
+    on<GenericListSeeded<T, F>>(_onSeeded);
+    on<GenericListAllRefreshed<T, F>>(_onAllRefreshed);
   }
 
   /// How long a search waits for further keystrokes before fetching.
@@ -83,6 +91,18 @@ abstract class GenericListBloc<T, F>
   /// The default returns [filter] unchanged, so a bloc that never receives a
   /// [GenericListSearched] event needs no override.
   F withQuery(F filter, String query) => filter;
+
+  /// Whether the server pages by cursor rather than by offset.
+  ///
+  /// When `true`, [PagedData.nextCursor] alone decides whether another page
+  /// exists, and it is handed to [withCursor] to fetch that page.
+  /// [initialSkip] is ignored.
+  bool get usesCursor => false;
+
+  /// Returns a copy of [filter] asking for the page at [cursor].
+  ///
+  /// Called after [withPaging], only when [usesCursor] is `true`.
+  F withCursor(F filter, String cursor) => filter;
 
   /// How long a filter's first page stays fresh, or `null` (the default) for
   /// no cache.
@@ -101,7 +121,9 @@ abstract class GenericListBloc<T, F>
 
   // Insertion order doubles as recency: the first key is the oldest.
   final Map<F, _CacheEntry<T>> _cache = {};
-  bool _appendFailed = false;
+  Failure? _loadMoreFailure;
+  String? _cursor;
+  Timer? _pollTimer;
 
   void _cachePut(F filter, _CacheEntry<T> entry) {
     _cache
@@ -140,6 +162,7 @@ abstract class GenericListBloc<T, F>
   @override
   Future<void> close() {
     _searchTimer?.cancel();
+    _pollTimer?.cancel();
     return super.close();
   }
 
@@ -198,7 +221,7 @@ abstract class GenericListBloc<T, F>
       _droppedDuplicates = 0;
       if (!edit) {
         _journal.clear();
-        _appendFailed = false;
+        _loadMoreFailure = null;
       }
     }
     if (hasMore != null) _hasMore = hasMore;
@@ -219,11 +242,21 @@ abstract class GenericListBloc<T, F>
       selectedItems: _selected.values.toList(growable: false),
       hasPrevious: _items != null && _startSkip > 0,
       isLoadingPrevious: _isLoadingPrevious,
+      loadMoreFailure: _loadMoreFailure,
     );
+  }
+
+  /// [filter] with the paging, and in cursor mode the [cursor], applied.
+  F _pageFilter(F filter, {required int skip, String? cursor, int? take}) {
+    final paged = withPaging(filter, skip: skip, take: take ?? pageSize);
+    return usesCursor && cursor != null ? withCursor(paged, cursor) : paged;
   }
 
   /// Whether another page exists after one totalling [loadedCount] items,
   /// whose last response carried [pageLength] items and reported [totalCount].
+  ///
+  /// In cursor mode only [nextCursor] counts; one equal to the [sentCursor]
+  /// ends the list, as following it would repeat the page.
   ///
   /// The server's total wins when it reports one, so a final page that happens
   /// to come back exactly full does not cost an extra empty round trip. With
@@ -232,7 +265,10 @@ abstract class GenericListBloc<T, F>
     required int loadedCount,
     required int pageLength,
     required int? totalCount,
+    String? nextCursor,
+    String? sentCursor,
   }) {
+    if (usesCursor) return nextCursor != null && nextCursor != sentCursor;
     // An empty page ends the list whatever the total claims — trusting the
     // total here would retry the same empty page forever.
     if (pageLength == 0) return false;
@@ -266,7 +302,7 @@ abstract class GenericListBloc<T, F>
     if (_initialized) return;
     _initialized = true;
     emit(_buildReady(items: null, isLoading: true));
-    await _fetch(emit, defaultFilter, skip: initialSkip);
+    await _fetch(emit, defaultFilter, skip: usesCursor ? 0 : initialSkip);
   }
 
   Future<void> _onRefreshed(
@@ -283,17 +319,23 @@ abstract class GenericListBloc<T, F>
     await _fetch(emit, filter, skip: 0, activeFilter: filter);
   }
 
+  /// Forgets the searched query if [filter] no longer carries it, so that
+  /// searching for it again is not ignored as a repeat.
+  void _forgetReplacedQuery(F filter) {
+    final query = _query;
+    if (query != null &&
+        !identical(filter, _searchedFilter) &&
+        filter != withQuery(filter, query)) {
+      _query = null;
+    }
+  }
+
   Future<void> _onFilterApplied(
     GenericListFilterApplied<T, F> event,
     Emitter<AppBlocState<GenericListReady<T, F>>> emit,
   ) async {
     _selected = const {};
-    final query = _query;
-    if (query != null &&
-        !identical(event.filter, _searchedFilter) &&
-        event.filter != withQuery(event.filter, query)) {
-      _query = null;
-    }
+    _forgetReplacedQuery(event.filter);
     if (event.prefetchedItems != null) {
       // Adopt the caller's results, and bump the sequence so any fetch still
       // in flight cannot land on top of them.
@@ -302,10 +344,11 @@ abstract class GenericListBloc<T, F>
       _isLoadingMore = false;
       _isLoadingPrevious = false;
       _refreshing = false;
+      _cursor = event.prefetchedNextCursor;
       emit(
         _buildReady(
           items: event.prefetchedItems,
-          hasMore: event.prefetchedHasMore,
+          hasMore: event.prefetchedHasMore && (!usesCursor || _cursor != null),
           activeFilter: event.filter,
           totalCount: event.prefetchedTotalCount,
         ),
@@ -323,6 +366,7 @@ abstract class GenericListBloc<T, F>
       _cachePut(event.filter, cached);
       final stale = now().difference(cached.storedAt) >= ttl!;
       _refreshing = stale;
+      _cursor = cached.nextCursor;
       emit(
         _buildReady(
           items: cached.items,
@@ -357,14 +401,19 @@ abstract class GenericListBloc<T, F>
     }
 
     _isLoadingMore = true;
-    _appendFailed = false;
+    _loadMoreFailure = null;
     // Emit before awaiting so the footer spinner is visible for the whole
     // fetch, not just after it lands.
     emit(_buildReady());
     final requestId = ++_requestId;
     final skip = _startSkip + loaded.length + _droppedDuplicates;
+    final sentCursor = _cursor;
     final result = await _fetchWithRetry(
-      withPaging(_activeFilter ?? defaultFilter, skip: skip, take: pageSize),
+      _pageFilter(
+        _activeFilter ?? defaultFilter,
+        skip: skip,
+        cursor: sentCursor,
+      ),
       requestId,
     );
     if (isClosed || requestId != _requestId) return;
@@ -382,6 +431,7 @@ abstract class GenericListBloc<T, F>
         final total = value.totalCount ?? _totalCount;
         final rowsFetched = skip + page.length;
         _journal.record((items) => [...items, ...fresh]);
+        _cursor = value.nextCursor;
         emit(
           _buildReady(
             // Nothing new to add: keep the list itself, which skips an O(n)
@@ -392,6 +442,8 @@ abstract class GenericListBloc<T, F>
               loadedCount: rowsFetched,
               pageLength: page.length,
               totalCount: total,
+              nextCursor: value.nextCursor,
+              sentCursor: sentCursor,
             ),
             totalCount: total,
           ),
@@ -401,7 +453,7 @@ abstract class GenericListBloc<T, F>
         _keys = keys;
         _droppedDuplicates = dropped + (page.length - fresh.length);
       case Err(:final failure):
-        _appendFailed = true;
+        _loadMoreFailure = failure;
         _emitFailure(emit, failure, _buildReady());
     }
   }
@@ -490,7 +542,7 @@ abstract class GenericListBloc<T, F>
     Emitter<AppBlocState<GenericListReady<T, F>>> emit,
   ) async {
     // A scroll listener fires constantly, so it must not retry a failed page.
-    if (event.remaining > prefetchThreshold || _appendFailed) return;
+    if (event.remaining > prefetchThreshold || _loadMoreFailure != null) return;
     await _onLoadMore(GenericListLoadMore<T, F>(), emit);
   }
 
@@ -578,6 +630,22 @@ abstract class GenericListBloc<T, F>
     emit(_buildReady(initialLoadFailed: abandoned));
   }
 
+  Future<void> _onLoadMoreRetried(
+    GenericListLoadMoreRetried<T, F> event,
+    Emitter<AppBlocState<GenericListReady<T, F>>> emit,
+  ) async {
+    if (_loadMoreFailure == null) return;
+    await _onLoadMore(GenericListLoadMore<T, F>(), emit);
+  }
+
+  void _onCacheInvalidated(
+    GenericListCacheInvalidated<T, F> event,
+    Emitter<AppBlocState<GenericListReady<T, F>>> emit,
+  ) {
+    final filter = event.filter;
+    filter == null ? _cache.clear() : _cache.remove(filter);
+  }
+
   /// [fetchPage], retried up to [maxRetries] times with [retryDelay] between
   /// tries. Gives up early once [requestId] is no longer the current request.
   Future<Result<PagedData<T>>> _fetchWithRetry(F filter, int requestId) async {
@@ -625,12 +693,14 @@ abstract class GenericListBloc<T, F>
           loadedCount: skip + page.length,
           pageLength: page.length,
           totalCount: value.totalCount,
+          nextCursor: value.nextCursor,
         );
         _startSkip = skip;
+        _cursor = value.nextCursor;
         if (cacheTtl != null) {
           _cachePut(
             filter,
-            _CacheEntry(page, hasMore, value.totalCount, now()),
+            _CacheEntry(page, hasMore, value.totalCount, _cursor, now()),
           );
         }
         emit(
@@ -655,10 +725,17 @@ abstract class GenericListBloc<T, F>
 
 /// A cached first page.
 class _CacheEntry<T> {
-  const _CacheEntry(this.items, this.hasMore, this.totalCount, this.storedAt);
+  const _CacheEntry(
+    this.items,
+    this.hasMore,
+    this.totalCount,
+    this.nextCursor,
+    this.storedAt,
+  );
 
   final List<T> items;
   final bool hasMore;
   final int? totalCount;
+  final String? nextCursor;
   final DateTime storedAt;
 }

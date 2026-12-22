@@ -14,6 +14,9 @@ class _Journal<T> {
   List<_Change<T>> _changes = [];
   final Set<_Change<T>> _pending = {};
 
+  /// Whether an optimistic update is still unconfirmed.
+  bool get isPending => _pending.isNotEmpty;
+
   /// Starts tracking an optimistic [change] made to [before].
   _Change<T> begin(List<T> before, List<T> Function(List<T>) apply) {
     if (_pending.isEmpty) {

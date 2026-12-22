@@ -30,6 +30,7 @@ final class GenericListReady<T, F>
     this.selectedItems = const [],
     this.hasPrevious = false,
     this.isLoadingPrevious = false,
+    this.loadMoreFailure,
   });
 
   /// The items loaded so far, across every page fetched.
@@ -85,6 +86,11 @@ final class GenericListReady<T, F>
   /// Whether the previous page is being prepended right now.
   final bool isLoadingPrevious;
 
+  /// Why the last append failed, or `null`. Show a retry footer for it that
+  /// dispatches [GenericListLoadMoreRetried]; it clears once the append is
+  /// tried again or the list is reloaded.
+  final Failure? loadMoreFailure;
+
   /// Items picked with [GenericListSelectionToggled] or
   /// [GenericListSelectAll], in the order they were picked.
   final List<T> selectedItems;
@@ -109,6 +115,22 @@ final class GenericListReady<T, F>
     return visible;
   }
 
+  /// [visibleItems] grouped by [keyOf], or `null` while there are none to
+  /// group. Sections come in the order their keys first appear, and items keep
+  /// their order within one.
+  List<GenericListSection<K, T>>? sectionsBy<K>(K Function(T item) keyOf) {
+    final visible = visibleItems;
+    if (visible == null) return null;
+    final groups = <K, List<T>>{};
+    for (final item in visible) {
+      groups.putIfAbsent(keyOf(item), () => []).add(item);
+    }
+    return [
+      for (final MapEntry(:key, :value) in groups.entries)
+        GenericListSection(key: key, items: value),
+    ];
+  }
+
   @override
   GenericListReady<T, F> get ready => this;
 
@@ -127,5 +149,6 @@ final class GenericListReady<T, F>
     selectedItems,
     hasPrevious,
     isLoadingPrevious,
+    loadMoreFailure,
   ];
 }
