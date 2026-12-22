@@ -1,7 +1,7 @@
 name: verdict_bloc
 description: BLoC states that keep the last known good data through error and loading, plus a paginated list bloc, built on verdict's Result and Failure.
-version: 2.4.0
-homepage: https://ctrlaltdevelop.github.io/verdict_bloc/
+version: 2.5.0
+homepage: https://ctrlaltdev.me/verdict_bloc/
 repository: https://github.com/CtrlAltDevelop/verdict_bloc
 documentation: https://pub.dev/documentation/verdict_bloc/latest/
 issue_tracker: https://github.com/CtrlAltDevelop/verdict_bloc/issues

@@ -17,7 +17,7 @@
 /// ```
 class PagedData<T> {
   /// Creates a page carrying [data] and an optional [totalCount].
-  const PagedData({this.data, this.totalCount});
+  const PagedData({this.data, this.totalCount, this.nextCursor});
 
   /// The items in this page. `null` and empty are both treated as "no items".
   final List<T>? data;
@@ -25,4 +25,8 @@ class PagedData<T> {
   /// Total number of items matching the filter across all pages, when the
   /// server reports one.
   final int? totalCount;
+
+  /// Where the next page starts, for a cursor-paged endpoint; `null` on the
+  /// last page. Read only when `GenericListBloc.usesCursor` is `true`.
+  final String? nextCursor;
 }

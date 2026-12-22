@@ -1,3 +1,41 @@
+## 2.5.0
+
+- **New: cursor paging** — override `usesCursor` and `withCursor`, and return
+  `PagedData.nextCursor`.
+- **New: `GenericListView`** — loading, empty, retry and footer states, with
+  optional section headers.
+- **New: `AppBlocListener`** and **`AppBlocSelector`**.
+- **New: `GenericListReady.loadMoreFailure`** and
+  `GenericListLoadMoreRetried`.
+- **New: `GenericListCacheInvalidated`**, `GenericListSeeded`,
+  `GenericListAllRefreshed`, `GenericListPollingStarted` /
+  `GenericListPollingStopped`.
+- **New: `GenericListReady.sectionsBy`** and `GenericListSection`.
+- **Performance:** `visibleItems` is computed once per state; the first-page
+  cache is bounded by `maxCacheEntries`.
+- **Fixed:** a retry after a failed filter change asks for the new filter.
+- **Fixed:** an append or prepend no longer overwrites edits made while it was
+  in flight, and a prepend keeps the duplicate count used for the next offset.
+- **Fixed:** a query replaced by a filter can be searched again.
+- **Fixed:** a failed optimistic update is undone even after later changes.
+- **Fixed:** local edits are no longer undone by a cached page.
+- **Fixed:** a cancelled first load no longer reads as still loading.
+
+Behaviour changes:
+
+- `activeFilter` is the applied filter as soon as it is applied, not only once
+  it has loaded.
+- A first load abandoned by `GenericListCancelled` sets `initialLoadFailed`.
+- `GenericListItemsUpdated.updater` and an optimistic `apply` may be run again
+  during a rollback, so keep them pure.
+- Any local edit clears the first-page cache.
+- The cache holds 50 filters by default.
+- `GenericListNearEnd` is ignored after a failed append until
+  `GenericListLoadMore`, `GenericListLoadMoreRetried` or a reload.
+- With a local view set, `visibleItems` is unmodifiable.
+- `GenericListEvent` is sealed and has new subclasses, so an exhaustive `switch`
+  over it needs the new cases.
+
 ## 2.4.0
 
 - **New: `GenericListSearched`** — debounced search. Override `withQuery` to put

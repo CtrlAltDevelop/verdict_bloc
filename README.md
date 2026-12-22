@@ -1,16 +1,21 @@
 # verdict_bloc
 
-**▶ [Live demo](https://ctrlaltdevelop.github.io/verdict_bloc/)** — the example app, running in your browser.
+<p align="center">
+  <a href="https://ctrlaltdev.me/verdict_bloc/">
+    <img src="https://img.shields.io/badge/%E2%96%B6_LIVE_DEMO-Try_it_in_your_browser-0175C2?style=for-the-badge&logo=flutter&logoColor=white&labelColor=0F172A" alt="Live demo: try it in your browser" height="44">
+  </a>
+</p>
 
 [![pub package](https://img.shields.io/pub/v/verdict_bloc.svg)](https://pub.dev/packages/verdict_bloc)
 [![pub points](https://img.shields.io/pub/points/verdict_bloc)](https://pub.dev/packages/verdict_bloc/score)
-[![live demo](https://img.shields.io/badge/live-demo-brightgreen)](https://ctrlaltdevelop.github.io/verdict_bloc/)
-[![CI](https://github.com/CtrlAltDevelop/verdict_bloc/actions/workflows/ci.yml/badge.svg)](https://github.com/CtrlAltDevelop/verdict_bloc/actions/workflows/ci.yml)
+[![pub likes](https://img.shields.io/pub/likes/verdict_bloc)](https://pub.dev/packages/verdict_bloc/score)
+[![CI](https://github.com/CtrlAltDevelop/verdict_bloc/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/CtrlAltDevelop/verdict_bloc/actions/workflows/ci.yml?query=branch%3Amain)
 [![license: BSD-3-Clause](https://img.shields.io/badge/license-BSD--3--Clause-blue.svg)](https://github.com/CtrlAltDevelop/verdict_bloc/blob/main/LICENSE)
+[![live demo](https://img.shields.io/badge/demo-live-brightgreen)](https://ctrlaltdev.me/verdict_bloc/)
 [![Dart](https://img.shields.io/badge/Dart-%5E3.12-0175C2?logo=dart&logoColor=white)](https://dart.dev)
 [![Flutter](https://img.shields.io/badge/Flutter-%E2%89%A53.44-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
 [![flutter_bloc](https://img.shields.io/badge/flutter__bloc-9.x-1389FD)](https://pub.dev/packages/flutter_bloc)
-[![last commit](https://img.shields.io/github/last-commit/CtrlAltDevelop/verdict_bloc)](https://github.com/CtrlAltDevelop/verdict_bloc/commits)
+[![last commit](https://img.shields.io/github/last-commit/CtrlAltDevelop/verdict_bloc/main)](https://github.com/CtrlAltDevelop/verdict_bloc/commits/main)
 
 BLoC state where **transient states carry the last known good data**.
 Reporting an error or a success never blanks the screen behind it.
@@ -68,7 +73,7 @@ void _onRefresh(Refresh event, Emitter<ProfileState> emit) async {
 
 ```yaml
 dependencies:
-  verdict_bloc: ">=2.4.0 <3.0.0"
+  verdict_bloc: ">=2.5.0 <3.0.0"
 ```
 
 Requires Dart 3.12.0 / Flutter 3.44.0 or newer, and works with `flutter_bloc`
@@ -149,6 +154,19 @@ every build of the page, so it must be a plain lookup — put no
 
 If you already have your own page structure, use `AppBlocConsumer` directly —
 it takes a `builder` and expects a `BlocProvider` above it.
+
+### Listening and selecting on their own
+
+`AppBlocListener` reports transient states to the delegate without building
+anything, and `AppBlocSelector` rebuilds only when one value picked from the
+ready data changes:
+
+```dart
+AppBlocSelector<ProfileBloc, ProfileState, ProfileReady, String>(
+  selector: (ready) => ready.name,
+  builder: (context, name) => Text(name),
+);
+```
 
 ### Rebuild scope
 
@@ -320,8 +338,9 @@ equality. Applying a server filter clears the selection.
 Override `cacheTtl` (default `null`, no cache) to keep each filter's first page.
 `GenericListFilterApplied` for a filter seen before shows the cached page at
 once: fresh entries are used as is, stale ones are shown while a refetch runs
-(`isRefreshing`). The filter is the cache key, so give it value equality;
-entries are not evicted.
+(`isRefreshing`). The filter is the cache key, so give it value equality. The
+cache keeps `maxCacheEntries` (50) filters, dropping the least recently used,
+and any local edit clears it.
 
 Override `maxRetries` (default `0`) to retry a failed page fetch before the
 error is reported. `retryDelay(attempt)` doubles from 500 ms (500 ms, 1 s,
@@ -336,9 +355,40 @@ int get maxRetries => 3;
 Duration? get cacheTtl => const Duration(minutes: 5);
 ```
 
+### GenericListView
+
+A list with the loading, empty, retry and footer states built in. It shows
+`visibleItems`, loads ahead as the end approaches, and takes a builder for each
+placeholder (the defaults are plain text). Dispatch `GenericListInit` yourself,
+and wrap it in an `AppBlocListener` to report failures.
+
+```dart
+GenericListView<ItemsBloc, Item, ItemFilter>(
+  itemBuilder: (context, item) => ItemTile(item),
+  groupBy: (item) => item.category, // optional section headers
+  sectionBuilder: (context, category) => Header('$category'),
+);
+```
+
+Without the widget, `ready.sectionsBy((item) => item.category)` gives the same
+grouping.
+
+### Cursors, retries, polling and snapshots
+
+- **Cursor paging:** override `usesCursor` and `withCursor`, and return
+  `PagedData.nextCursor` from `fetchPage`; `null` ends the list.
+- **Failed append:** `loadMoreFailure` holds why; `GenericListLoadMoreRetried`
+  tries again. `GenericListNearEnd` is ignored meanwhile.
+- `GenericListAllRefreshed` reloads every loaded page instead of going back to
+  the first.
+- `GenericListPollingStarted(interval)` does that on a timer until
+  `GenericListPollingStopped` or the bloc closes.
+- `GenericListSeeded(items)` shows a saved snapshot without a fetch.
+- `GenericListCacheInvalidated([filter])` drops one cached first page, or all.
+
 ## Example
 
-**[Live demo](https://ctrlaltdevelop.github.io/verdict_bloc/)** — the example
+**[Live demo](https://ctrlaltdev.me/verdict_bloc/)** — the example
 app, running in your browser.
 
 [`example/`](example) is a runnable app: a paginated list with pull-to-refresh,

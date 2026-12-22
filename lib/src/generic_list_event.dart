@@ -46,6 +46,7 @@ final class GenericListFilterApplied<T, F> extends GenericListEvent<T, F> {
     this.prefetchedItems,
     this.prefetchedHasMore = false,
     this.prefetchedTotalCount,
+    this.prefetchedNextCursor,
   });
 
   /// The filter to apply.
@@ -60,12 +61,17 @@ final class GenericListFilterApplied<T, F> extends GenericListEvent<T, F> {
   /// Server-reported total for [filter], if the caller has it.
   final int? prefetchedTotalCount;
 
+  /// The cursor after [prefetchedItems], for a
+  /// [GenericListBloc.usesCursor] bloc.
+  final String? prefetchedNextCursor;
+
   @override
   List<Object?> get props => [
     filter,
     prefetchedItems,
     prefetchedHasMore,
     prefetchedTotalCount,
+    prefetchedNextCursor,
   ];
 }
 
@@ -106,7 +112,8 @@ final class GenericListSearched<T, F> extends GenericListEvent<T, F> {
 ///
 /// Loads the next page once [remaining] is within
 /// [GenericListBloc.prefetchThreshold], so it arrives before the user hits
-/// the end. Dispatch it freely from a scroll listener or `itemBuilder`.
+/// the end. Dispatch it freely from a scroll listener or `itemBuilder`: after
+/// a failed append it is ignored until a [GenericListLoadMore] or a reload.
 final class GenericListNearEnd<T, F> extends GenericListEvent<T, F> {
   /// Creates a near-end event.
   const GenericListNearEnd({required this.remaining});
@@ -120,8 +127,11 @@ final class GenericListNearEnd<T, F> extends GenericListEvent<T, F> {
 
 /// Applies [apply] to the items at once, then runs [commit] on the server.
 ///
-/// If [commit] returns an error, the previous items are restored (unless
-/// something else rewrote the list meanwhile) and the failure is reported.
+/// If [commit] returns an error, this change is undone and the failure is
+/// reported. Pages appended and edits made meanwhile are kept, by replaying
+/// them over the earlier items, so [apply] and any
+/// [GenericListItemsUpdated.updater] should be pure. A refresh or filter
+/// change in between replaces the list, and nothing is undone.
 final class GenericListOptimisticUpdate<T, F> extends GenericListEvent<T, F> {
   /// Creates an optimistic update.
   const GenericListOptimisticUpdate(this.apply, this.commit);
@@ -199,4 +209,91 @@ final class GenericListSelectionCleared<T, F> extends GenericListEvent<T, F> {
 final class GenericListLoadPrevious<T, F> extends GenericListEvent<T, F> {
   /// Creates a load-previous event.
   const GenericListLoadPrevious();
+}
+
+/// Tries a failed append again. Ignored when
+/// [GenericListReady.loadMoreFailure] is `null`.
+final class GenericListLoadMoreRetried<T, F> extends GenericListEvent<T, F> {
+  /// Creates a load-more retry event.
+  const GenericListLoadMoreRetried();
+}
+
+/// Drops the cached first page of [filter], or every cached page when
+/// [filter] is `null`. Nothing is refetched.
+final class GenericListCacheInvalidated<T, F> extends GenericListEvent<T, F> {
+  /// Creates a cache invalidation.
+  const GenericListCacheInvalidated([this.filter]);
+
+  /// The filter to forget, or `null` for all of them.
+  final F? filter;
+
+  @override
+  List<Object?> get props => [filter];
+}
+
+/// Dispatches [GenericListAllRefreshed] every [interval] until
+/// [GenericListPollingStopped] or the bloc closes.
+///
+/// A tick is skipped while a fetch or an optimistic update is in flight. Each
+/// failed poll is reported like any failed refresh.
+final class GenericListPollingStarted<T, F> extends GenericListEvent<T, F> {
+  /// Creates a start-polling event. An [interval] that is not positive only
+  /// stops any polling.
+  const GenericListPollingStarted(this.interval);
+
+  /// The time between polls.
+  final Duration interval;
+
+  @override
+  List<Object?> get props => [interval];
+}
+
+/// Stops polling.
+final class GenericListPollingStopped<T, F> extends GenericListEvent<T, F> {
+  /// Creates a stop-polling event.
+  const GenericListPollingStopped();
+}
+
+/// Shows [items] saved earlier, without a fetch, as if they had been loaded.
+///
+/// For restoring a list from disk or navigation state. A later
+/// [GenericListInit] is ignored and any fetch in flight is discarded; follow
+/// with [GenericListAllRefreshed] to bring the snapshot up to date.
+final class GenericListSeeded<T, F> extends GenericListEvent<T, F> {
+  /// Creates a seed event.
+  const GenericListSeeded(
+    this.items, {
+    this.filter,
+    this.hasMore = false,
+    this.totalCount,
+    this.nextCursor,
+  });
+
+  /// The snapshot, starting at the beginning of the list.
+  final List<T> items;
+
+  /// The filter that produced [items]; the active or default one if `null`.
+  final F? filter;
+
+  /// Whether more follows [items].
+  final bool hasMore;
+
+  /// Server-reported total, if saved with the snapshot.
+  final int? totalCount;
+
+  /// The cursor after [items], for a [GenericListBloc.usesCursor] bloc.
+  final String? nextCursor;
+
+  @override
+  List<Object?> get props => [items, filter, hasMore, totalCount, nextCursor];
+}
+
+/// Reloads everything loaded so far, a page at a time, rather than dropping
+/// back to the first page as [GenericListRefreshed] does.
+///
+/// The list is replaced once all pages arrive; if one fails, it is left as it
+/// was.
+final class GenericListAllRefreshed<T, F> extends GenericListEvent<T, F> {
+  /// Creates a refresh-all event.
+  const GenericListAllRefreshed();
 }
