@@ -1,3 +1,10 @@
+## 2.5.1
+
+No change to the package's API or behaviour.
+
+- Search engines: canonical URL, clearer title, description and introduction on the published web page.
+- CI: updated the GitHub Actions versions used by the workflows.
+
 ## 2.5.0
 
 - **New: cursor paging** — override `usesCursor` and `withCursor`, and return
