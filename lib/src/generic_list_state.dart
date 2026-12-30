@@ -31,6 +31,7 @@ final class GenericListReady<T, F>
     this.hasPrevious = false,
     this.isLoadingPrevious = false,
     this.loadMoreFailure,
+    this.loadFailure,
   });
 
   /// The items loaded so far, across every page fetched.
@@ -91,6 +92,11 @@ final class GenericListReady<T, F>
   /// tried again or the list is reloaded.
   final Failure? loadMoreFailure;
 
+  /// Why the last first load, filter change or refresh failed, or `null`. It
+  /// clears when another load starts or one succeeds. A failed append is in
+  /// [loadMoreFailure] instead.
+  final Failure? loadFailure;
+
   /// Items picked with [GenericListSelectionToggled] or
   /// [GenericListSelectAll], in the order they were picked.
   final List<T> selectedItems;
@@ -150,5 +156,6 @@ final class GenericListReady<T, F>
     hasPrevious,
     isLoadingPrevious,
     loadMoreFailure,
+    loadFailure,
   ];
 }

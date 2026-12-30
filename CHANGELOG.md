@@ -1,3 +1,41 @@
+## 2.6.0 - 2026-12-30
+
+- **New: `updateWhere`, `removeWhere`, `removeItem`, `upsertItem`** on any
+  `GenericListBloc`.
+- **New: `refreshAndWait`** for `RefreshIndicator`.
+- **New: `removeSelected`** (optimistic bulk delete) and **`isSelected`**.
+- **New: `GenericListSelectAll(where:, invert:)`**.
+- **New: `GenericListReady.loadFailure`**.
+- **New: `GenericListBloc.shouldRetry`** and **`minSearchLength`**.
+- **New: `GenericListSliver`**.
+- **New: `separatorBuilder` and `endBuilder`** on the list widgets, and
+  `scrollDirection`, `reverse`, `shrinkWrap` on `GenericListView`.
+- **New: `AppBlocBuilder`**, **`AppBlocFeedbackCallbacks`** and
+  `emit.reportError` / `reportSuccess` / `reportWarning` / `reportInfo`.
+- **Performance:** `GenericListView` dispatches `GenericListNearEnd` only for
+  rows near the end and builds no row list unless grouped; refresh-all no longer
+  copies the list once per page.
+- **Fixed:** a throwing `fetchPage` left the list loading, and ignoring
+  refreshes, for good; a throwing `commit` was never rolled back and stopped
+  polling. Both are now reported as failures.
+- **Fixed:** a view or selection change during a load ended `isLoading`, and
+  after a failed first load turned the retry view back into a loading one.
+- **Fixed:** with `initialSkip`, a middle page was cached as the first one, and
+  a cached filter kept the old offset.
+- **Fixed:** `GenericListInit` after a refresh or filter change blanked it and
+  loaded the default filter.
+- **Fixed:** searching again for a cancelled query did nothing.
+- **Fixed:** items removed by an edit stayed selected.
+- **Fixed:** a local edit forgot the rows dropped by `itemKey`, shifting the
+  next page's offset.
+- **Changed:** an exception from `fetchPage` or `commit` is no longer an
+  uncaught zone error; it is reported as an `UnknownFailure` and goes to
+  `BlocObserver.onError`.
+- **Changed:** without `itemKey`, an edit that changes an item's equality
+  deselects it. A view that hides every loaded row loads further pages.
+- **Fixed:** `GenericListView` showed the empty state, and stopped paging, when
+  a view or local removal emptied the loaded rows while more pages existed.
+
 ## 2.5.1
 
 No change to the package's API or behaviour.

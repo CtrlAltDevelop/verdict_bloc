@@ -82,7 +82,7 @@ extension _ExtraHandlers<T, F> on GenericListBloc<T, F> {
 
     final keyOf = itemKey;
     final keys = <Object>{};
-    var items = <T>[];
+    final items = <T>[];
     var rows = 0;
     var hasMore = true;
     int? total;
@@ -99,7 +99,11 @@ extension _ExtraHandlers<T, F> on GenericListBloc<T, F> {
       switch (result) {
         case Err(:final failure):
           _refreshing = false;
-          _emitFailure(emit, failure, _buildReady());
+          _emitFailure(
+            emit,
+            failure,
+            _buildReady(isLoading: false, loadFailure: failure),
+          );
           return;
         case Ok(:final value):
           final page = value.data ?? const [];
@@ -113,13 +117,9 @@ extension _ExtraHandlers<T, F> on GenericListBloc<T, F> {
             nextCursor: cursor,
             sentCursor: sentCursor,
           );
-          items = [
-            ...items,
-            if (keyOf == null)
-              ...page
-            else
-              ...page.where((item) => keys.add(keyOf(item))),
-          ];
+          items.addAll(
+            keyOf == null ? page : page.where((item) => keys.add(keyOf(item))),
+          );
           first ??= _CacheEntry(page, hasMore, total, cursor, now());
       }
     } while (hasMore && rows < wanted);
