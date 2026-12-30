@@ -58,4 +58,17 @@ void main() {
     expect(find.text('Item 1'), findsOneWidget);
     expect(find.text('Items (100)'), findsOneWidget);
   });
+
+  testWidgets('the sliver sample shares the list states', (tester) async {
+    await tester.pumpWidget(const ExampleApp());
+    await tester.tap(find.text('Paginated list'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 700));
+
+    await tester.tap(find.byTooltip('Slivers'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 700));
+
+    expect(find.text('Item 1'), findsOneWidget);
+  });
 }

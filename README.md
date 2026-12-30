@@ -386,6 +386,65 @@ grouping.
 - `GenericListSeeded(items)` shows a saved snapshot without a fetch.
 - `GenericListCacheInvalidated([filter])` drops one cached first page, or all.
 
+### Editing, selecting and refreshing
+
+```dart
+bloc.updateWhere((i) => i.id == id, (i) => i.copyWith(done: true));
+bloc.removeWhere((i) => i.done);
+bloc.removeItem(item);
+bloc.upsertItem(item); // replaces the match, else inserts (at the top)
+
+bloc.add(GenericListSelectAll<Item, ItemFilter>(where: (i) => i.done));
+bloc.add(const GenericListSelectAll<Item, ItemFilter>(invert: true));
+bloc.isSelected(item);
+bloc.removeSelected((items) => api.deleteAll(items)); // rolls back on error
+
+RefreshIndicator(onRefresh: bloc.refreshAndWait, child: list);
+```
+
+The edits are local, like `GenericListItemsUpdated`. An edit that removes a
+selected item also deselects it; override `itemKey` so that changing an item
+does not count as removing it.
+
+- `ready.loadFailure` holds why the last first load, filter change or refresh
+  failed, for an error view.
+- Override `shouldRetry(failure, attempt)` to retry only what can succeed.
+- Override `minSearchLength` to hold searches back until the query is long
+  enough.
+- An exception thrown by `fetchPage` or by an optimistic `commit` is reported
+  as an `UnknownFailure`, and still reaches `BlocObserver.onError`.
+
+### Slivers, separators and other layouts
+
+`GenericListSliver` is `GenericListView` for a `CustomScrollView`, with the
+same builders:
+
+```dart
+CustomScrollView(
+  slivers: [
+    const SliverAppBar(title: Text('Items')),
+    GenericListSliver<ItemsBloc, Item, ItemFilter>(
+      itemBuilder: (context, item) => ItemTile(item),
+      separatorBuilder: (context) => const Divider(),
+      endBuilder: (context) => const Text("That's everything"),
+    ),
+  ],
+);
+```
+
+`separatorBuilder` and `endBuilder` work on both. `GenericListView` also takes
+`scrollDirection`, `reverse` and `shrinkWrap`.
+
+## Smaller pieces
+
+- `AppBlocBuilder` renders the ready data and reports nothing, for a second
+  part of a screen that already has a listener.
+- `AppBlocFeedbackCallbacks(error: ..., success: ...)` is a delegate made of
+  functions.
+- In a handler, `emit.reportError(state.ready, failure)` emits the message and
+  settles in one call; so do `reportSuccess`, `reportWarning` and `reportInfo`.
+  The bloc's state type has to be `AppBlocState<R>` itself.
+
 ## Example
 
 **[Live demo](https://ctrlaltdev.me/verdict_bloc/)** — the example

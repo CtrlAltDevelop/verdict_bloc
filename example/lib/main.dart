@@ -214,6 +214,13 @@ class ItemsPage
         ),
         actions: [
           IconButton(
+            tooltip: 'Slivers',
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const SliverItemsPage()),
+            ),
+            icon: const Icon(Icons.view_day_outlined),
+          ),
+          IconButton(
             tooltip: 'Filter',
             onPressed: () => bloc.add(
               const GenericListFilterApplied<String, ItemFilter>(
@@ -227,6 +234,34 @@ class ItemsPage
       body: _Body(ready: ready, bloc: bloc),
     );
   }
+}
+
+/// The same bloc, with the package's own states in a `CustomScrollView`.
+class SliverItemsPage extends StatelessWidget {
+  const SliverItemsPage({super.key});
+
+  @override
+  Widget build(BuildContext context) => BlocProvider(
+    create: (_) => ItemsBloc(FakeApi())..add(const GenericListInit()),
+    child: Scaffold(
+      body:
+          AppBlocListener<
+            ItemsBloc,
+            AppBlocState<GenericListReady<String, ItemFilter>>
+          >(
+            child: CustomScrollView(
+              slivers: [
+                const SliverAppBar(floating: true, title: Text('Slivers')),
+                GenericListSliver<ItemsBloc, String, ItemFilter>(
+                  itemBuilder: (context, item) => ListTile(title: Text(item)),
+                  separatorBuilder: (_) => const Divider(height: 1),
+                  endBuilder: (_) => const ListTile(title: Text('The end')),
+                ),
+              ],
+            ),
+          ),
+    ),
+  );
 }
 
 /// Every state the list can be in gets an explicit branch — loading, failed,
@@ -243,7 +278,7 @@ class _Body extends StatelessWidget {
 
     if (ready.initialLoadFailed) {
       return _Centered(
-        message: "Couldn't load items.",
+        message: ready.loadFailure?.message ?? "Couldn't load items.",
         action: FilledButton(
           onPressed: () => bloc.add(const GenericListRefreshed()),
           child: const Text('Retry'),
@@ -260,7 +295,8 @@ class _Body extends StatelessWidget {
     }
 
     return RefreshIndicator(
-      onRefresh: () async => bloc.add(const GenericListRefreshed()),
+      // Keeps the indicator up until the refresh is over.
+      onRefresh: bloc.refreshAndWait,
       child: NotificationListener<ScrollEndNotification>(
         onNotification: (notification) {
           final metrics = notification.metrics;
@@ -284,6 +320,11 @@ class _Body extends StatelessWidget {
             return ListTile(
               leading: CircleAvatar(child: Text('${index + 1}')),
               title: Text(items[index]),
+              trailing: IconButton(
+                tooltip: 'Remove',
+                onPressed: () => bloc.removeItem(items[index]),
+                icon: const Icon(Icons.close),
+              ),
             );
           },
         ),
