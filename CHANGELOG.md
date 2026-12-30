@@ -1,4 +1,4 @@
-## Unreleased
+## 2.6.0 - 2026-12-30
 
 - **New: `updateWhere`, `removeWhere`, `removeItem`, `upsertItem`** on any
   `GenericListBloc`.
