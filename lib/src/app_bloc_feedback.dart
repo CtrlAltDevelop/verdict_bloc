@@ -75,3 +75,43 @@ class AppBlocFeedback extends InheritedWidget {
   bool updateShouldNotify(AppBlocFeedback oldWidget) =>
       oldWidget.delegate != delegate;
 }
+
+/// An [AppBlocFeedbackDelegate] made of functions, for when a class is more
+/// than needed. A report with no callback is dropped.
+class AppBlocFeedbackCallbacks implements AppBlocFeedbackDelegate {
+  /// Creates a delegate from callbacks.
+  const AppBlocFeedbackCallbacks({
+    this.error,
+    this.success,
+    this.warning,
+    this.info,
+  });
+
+  /// Called by [onError].
+  final void Function(BuildContext context, Failure failure)? error;
+
+  /// Called by [onSuccess].
+  final void Function(BuildContext context, String message)? success;
+
+  /// Called by [onWarning].
+  final void Function(BuildContext context, String message)? warning;
+
+  /// Called by [onInfo].
+  final void Function(BuildContext context, String message)? info;
+
+  @override
+  void onError(BuildContext context, Failure failure) =>
+      error?.call(context, failure);
+
+  @override
+  void onSuccess(BuildContext context, String message) =>
+      success?.call(context, message);
+
+  @override
+  void onWarning(BuildContext context, String message) =>
+      warning?.call(context, message);
+
+  @override
+  void onInfo(BuildContext context, String message) =>
+      info?.call(context, message);
+}

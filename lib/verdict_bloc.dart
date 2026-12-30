@@ -14,7 +14,9 @@ library;
 
 export 'package:verdict/verdict.dart';
 
+export 'src/app_bloc_builder.dart';
 export 'src/app_bloc_consumer.dart';
+export 'src/app_bloc_emitter.dart';
 export 'src/app_bloc_event.dart';
 export 'src/app_bloc_feedback.dart';
 export 'src/app_bloc_listener.dart' show AppBlocListener;
