@@ -99,7 +99,11 @@ extension _ExtraHandlers<T, F> on GenericListBloc<T, F> {
       switch (result) {
         case Err(:final failure):
           _refreshing = false;
-          _emitFailure(emit, failure, _buildReady());
+          _emitFailure(
+            emit,
+            failure,
+            _buildReady(isLoading: false, loadFailure: failure),
+          );
           return;
         case Ok(:final value):
           final page = value.data ?? const [];

@@ -189,10 +189,22 @@ final class GenericListSelectionToggled<T, F> extends GenericListEvent<T, F> {
 }
 
 /// Selects every item the local view shows
-/// ([GenericListReady.visibleItems]).
+/// ([GenericListReady.visibleItems]), replacing the selection.
+///
+/// [where] narrows it to matching items, and [invert] toggles those items
+/// instead, leaving the rest of the selection alone.
 final class GenericListSelectAll<T, F> extends GenericListEvent<T, F> {
   /// Creates a select-all event.
-  const GenericListSelectAll();
+  const GenericListSelectAll({this.where, this.invert = false});
+
+  /// Which visible items to act on; all of them if `null`.
+  final bool Function(T item)? where;
+
+  /// Whether to toggle each item rather than select it.
+  final bool invert;
+
+  @override
+  List<Object?> get props => [where, invert];
 }
 
 /// Deselects everything. A [GenericListFilterApplied] does the same.
